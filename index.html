@@ -12,15 +12,15 @@
       background: #05070d; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
       touch-action: none;
     }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
     #hud {
-      position: fixed; inset: 0; pointer-events: none;
+      position: fixed; inset: 0; pointer-events: none; z-index: 3;
       display: none; flex-direction: column; justify-content: space-between; padding: 12px;
     }
     .top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .panel {
-      background: rgba(9, 13, 24, 0.86); border: 1px solid rgba(148, 163, 184, 0.28);
-      border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.42;
+      background: rgba(9, 13, 24, 0.88); border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.4;
     }
     .bar {
       width: 148px; height: 8px; border-radius: 999px; margin-top: 4px;
@@ -29,35 +29,40 @@
     .bar > div { height: 100%; width: 100%; background: #facc15; }
     #minimap {
       width: 184px; height: 112px; border-radius: 12px;
-      background: rgba(9, 13, 24, 0.9); border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(148, 163, 184, 0.35);
     }
     .bottom-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
     #stick-zone {
       width: 126px; height: 126px; border-radius: 50%; position: relative; pointer-events: auto;
-      background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.45);
     }
     #stick-knob {
       width: 50px; height: 50px; border-radius: 50%; position: absolute;
-      left: 38px; top: 38px; background: rgba(241, 245, 249, 0.92);
+      left: 38px; top: 38px; background: rgba(241, 245, 249, 0.95);
     }
     .controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: auto; }
     .btn {
-      padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(15, 23, 42, 0.92); color: #f8fafc; font-weight: 700; font-size: 13px;
+      padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc; font-weight: 700; font-size: 13px;
     }
     .btn.primary { background: #22c55e; color: #052e16; border: 0; font-size: 15px; padding: 12px 22px; }
     #toast {
-      position: fixed; left: 50%; bottom: 154px; transform: translateX(-50%);
-      background: rgba(2, 6, 23, 0.95); border: 1px solid rgba(250, 204, 21, 0.55);
+      position: fixed; left: 50%; bottom: 156px; transform: translateX(-50%);
+      background: rgba(2, 6, 23, 0.96); border: 1px solid rgba(250, 204, 21, 0.6);
       color: #fef08a; padding: 8px 14px; border-radius: 10px; font-size: 13px;
-      opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 8; text-align: center;
+      opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 9; text-align: center;
     }
-    #menu, #end-screen, #boot-error {
+    #err-box {
+      position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 20;
+      font-size: 11px; color: #fca5a5; background: rgba(69, 10, 10, 0.9);
+      padding: 6px 10px; border-radius: 8px; display: none; pointer-events: none;
+    }
+    #menu, #end-screen {
       position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px;
       align-items: center; justify-content: center; padding: 20px; text-align: center;
       background: #05070d; z-index: 10;
     }
-    #end-screen, #boot-error { display: none; }
+    #end-screen { display: none; }
     .diff-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 440px; }
     .diff-btn {
       padding: 9px 13px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35);
@@ -65,24 +70,21 @@
     }
     .diff-btn.active { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
     #danger {
-      position: fixed; inset: 0; pointer-events: none; opacity: 0;
-      box-shadow: inset 0 0 95px 28px rgba(220, 38, 38, 0.78);
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 2;
+      box-shadow: inset 0 0 95px 28px rgba(220, 38, 38, 0.8);
     }
   </style>
 </head>
 <body>
+  <canvas id="view"></canvas>
   <div id="danger"></div>
   <div id="toast"></div>
-
-  <div id="boot-error">
-    <h2 style="margin:0; color:#f87171;">Не удалось загрузить 3D-движок</h2>
-    <p id="boot-error-text" style="margin:0; max-width:380px; opacity:.85;"></p>
-  </div>
+  <div id="err-box"></div>
 
   <div id="menu">
     <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
     <p style="margin:0; max-width:410px; opacity:.85; font-size:14px;">
-      10 комнат с дверями, ключи, предохранители, фонарик с энергией и выход EXIT.
+      10 комнат, двери под ключи, предохранители, фонарик и EXIT. Без внешних загрузок.
     </p>
     <div class="diff-grid">
       <button class="diff-btn" data-diff="practice">Практика (3, без монстра)</button>
@@ -92,6 +94,7 @@
       <button class="diff-btn" data-diff="superhard">Супер сложный (7)</button>
     </div>
     <button class="btn primary" id="start-btn">Начать смену</button>
+    <button class="btn" id="install-btn" style="display:none;">Установить как приложение</button>
   </div>
 
   <div id="end-screen">
@@ -122,461 +125,326 @@
   </div>
 
   <script>
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = () => resolve(src);
-        s.onerror = () => reject(new Error('Failed: ' + src));
-        document.head.appendChild(s);
+    const errBox = document.getElementById('err-box');
+    window.addEventListener('error', (e) => {
+      errBox.style.display = 'block';
+      errBox.textContent = 'Ошибка: ' + (e.message || 'скрипт');
+    });
+
+    // PWA manifest
+    const manifest = {
+      name: 'Night Shift 3D',
+      short_name: 'NightShift',
+      start_url: './',
+      display: 'standalone',
+      background_color: '#05070d',
+      theme_color: '#05070d'
+    };
+    const mLink = document.createElement('link');
+    mLink.rel = 'manifest';
+    mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+    document.head.appendChild(mLink);
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('install-btn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+
+    const DIFFS = {
+      practice:  { label: 'Практика',      fuses: 3, monster: false, speed: 0,    catchDist: 0.75 },
+      easy:      { label: 'Лёгкий',        fuses: 3, monster: true,  speed: 1.5,  catchDist: 0.75 },
+      normal:    { label: 'Нормальный',    fuses: 3, monster: true,  speed: 2.05, catchDist: 0.80 },
+      hard:      { label: 'Сложный',       fuses: 5, monster: true,  speed: 2.65, catchDist: 0.85 },
+      superhard: { label: 'Супер сложный', fuses: 7, monster: true,  speed: 3.25, catchDist: 0.90 }
+    };
+
+    const ROOM_NAMES = [
+      'КПП охраны', 'Коридор А', 'Щитовая', 'Архив', 'Серверная',
+      'Склад №1', 'Генераторная', 'Лаборатория', 'Склад №2', 'Шлюз EXIT'
+    ];
+
+    // 1: стена, 2: дверь Серверной, 3: дверь Склада №2, 4: EXIT
+    const BASE_MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,2,0,0,0,1,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,2,0,0,0,1,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,3,0,0,0,1,4,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,4,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,3,0,0,0,1,4,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const ROOM_CENTERS = [
+      { id: 0, x: 2.5,  y: 2.5 },
+      { id: 1, x: 6.5,  y: 2.5 },
+      { id: 2, x: 10.5, y: 2.5 },
+      { id: 3, x: 14.5, y: 2.5 },
+      { id: 4, x: 18.5, y: 2.5 },
+      { id: 5, x: 2.5,  y: 6.5 },
+      { id: 6, x: 6.5,  y: 6.5 },
+      { id: 7, x: 10.5, y: 6.5 },
+      { id: 8, x: 14.5, y: 6.5 },
+      { id: 9, x: 20.5, y: 6.5 }
+    ];
+
+    let selectedDiff = 'normal';
+    document.querySelectorAll('.diff-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedDiff = btn.dataset.diff;
       });
+    });
+
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+    const mini = document.getElementById('minimap');
+    const mctx = mini.getContext('2d');
+
+    function resize() {
+      canvas.width = Math.max(320, innerWidth);
+      canvas.height = Math.max(240, innerHeight);
+    }
+    resize();
+    addEventListener('resize', resize);
+
+    let map = BASE_MAP.map((r) => r.slice());
+    let items = [];
+    let exitUnlocked = false;
+
+    const state = {
+      running: false,
+      fuses: 0,
+      fusesNeeded: 3,
+      keys: new Set(),
+      battery: 100,
+      flashlightOn: true,
+      player: { x: 2.5, y: 2.5, angle: 0 },
+      monster: { x: 6.5, y: 6.5, active: false }
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
     }
 
-    async function boot() {
-      const cdns = [
-        'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
-        'https://unpkg.com/three@0.160.0/build/three.min.js'
-      ];
-      let loaded = false;
-      for (const url of cdns) {
-        try {
-          await loadScript(url);
-          if (window.THREE) { loaded = true; break; }
-        } catch (_) {}
+    function setupWorld(fusesNeeded) {
+      map = BASE_MAP.map((r) => r.slice());
+      items = [];
+      const fuseRooms = [1, 2, 3, 4, 5, 6, 7, 8];
+      for (let i = 0; i < fusesNeeded; i++) {
+        const c = ROOM_CENTERS[fuseRooms[i % fuseRooms.length]];
+        items.push({ type: 'fuse', label: 'Предохранитель', x: c.x + (i % 2 ? 0.55 : -0.55), y: c.y - 0.5, color: '#facc15', taken: false });
       }
-      if (!loaded) {
-        document.getElementById('menu').style.display = 'none';
-        document.getElementById('boot-error').style.display = 'flex';
-        document.getElementById('boot-error-text').textContent =
-          'Проверь интернет/блокировщик: не загрузился Three.js ни с jsdelivr, ни с unpkg.';
+      items.push({ type: 'key', keyId: 'server', label: 'Ключ от Серверной', x: 10.5, y: 3.1, color: '#38bdf8', taken: false });
+      items.push({ type: 'key', keyId: 'storage', label: 'Ключ от Склада №2', x: 6.5, y: 7.1, color: '#38bdf8', taken: false });
+      items.push({ type: 'battery', label: 'Батарея', x: 6.5, y: 2.0, color: '#4ade80', taken: false });
+      items.push({ type: 'battery', label: 'Батарея', x: 14.5, y: 7.0, color: '#4ade80', taken: false });
+      items.push({ type: 'battery', label: 'Батарея', x: 18.5, y: 2.0, color: '#4ade80', taken: false });
+    }
+
+    function startGame() {
+      const cfg = DIFFS[selectedDiff];
+      setupWorld(cfg.fuses);
+      exitUnlocked = false;
+      state.running = true;
+      state.fuses = 0;
+      state.fusesNeeded = cfg.fuses;
+      state.keys.clear();
+      state.battery = 100;
+      state.flashlightOn = true;
+      state.player = { x: 2.5, y: 2.5, angle: 0 };
+      state.monster = { x: 6.5, y: 6.5, active: cfg.monster };
+
+      document.getElementById('menu').style.display = 'none';
+      document.getElementById('end-screen').style.display = 'none';
+      document.getElementById('hud').style.display = 'flex';
+      document.getElementById('flashlight-btn').textContent = 'Фонарик: ВКЛ';
+      showToast(`${cfg.label}: найди ${cfg.fuses} предохранителя и иди к EXIT.`);
+    }
+
+    function endGame(win, reason) {
+      state.running = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('end-title').textContent = win ? 'Побег успешен!' : 'Смена прервана';
+      document.getElementById('end-sub').textContent = reason;
+      document.getElementById('end-screen').style.display = 'flex';
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('retry-btn').addEventListener('click', startGame);
+
+    document.getElementById('flashlight-btn').addEventListener('click', () => {
+      if (state.battery <= 0 && !state.flashlightOn) {
+        showToast('Батарея села! Подбери зелёную батарейку.');
         return;
       }
-      initGame(window.THREE);
-    }
+      state.flashlightOn = !state.flashlightOn;
+      document.getElementById('flashlight-btn').textContent = state.flashlightOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ';
+    });
 
-    function initGame(THREE) {
-      const DIFFS = {
-        practice:  { label: 'Практика',      fuses: 3, monster: false, speed: 0,    catchDist: 1.35 },
-        easy:      { label: 'Лёгкий',        fuses: 3, monster: true,  speed: 2.25, catchDist: 1.35 },
-        normal:    { label: 'Нормальный',    fuses: 3, monster: true,  speed: 3.05, catchDist: 1.45 },
-        hard:      { label: 'Сложный',       fuses: 5, monster: true,  speed: 3.95, catchDist: 1.55 },
-        superhard: { label: 'Супер сложный', fuses: 7, monster: true,  speed: 4.85, catchDist: 1.65 }
-      };
-
-      const ROOM_NAMES = [
-        'КПП охраны', 'Коридор А', 'Щитовая', 'Архив', 'Серверная',
-        'Склад №1', 'Генераторная', 'Лаборатория', 'Склад №2', 'Шлюз EXIT'
-      ];
-
-      let selectedDiff = 'normal';
-      document.querySelectorAll('.diff-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          selectedDiff = btn.dataset.diff;
-        });
-      });
-
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x05070d);
-      scene.fog = new THREE.FogExp2(0x05070d, 0.048);
-
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 100);
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(innerWidth, innerHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-      document.body.insertBefore(renderer.domElement, document.body.firstChild);
-
-      scene.add(new THREE.HemisphereLight(0x64748b, 0x0f172a, 0.9));
-
-      const flashlight = new THREE.SpotLight(0xfffbeb, 8.5, 28, Math.PI / 4.8, 0.4, 1.2);
-      camera.add(flashlight);
-      const target = new THREE.Object3D();
-      target.position.set(0, -0.08, -10);
-      camera.add(target);
-      flashlight.target = target;
-      scene.add(camera);
-
-      const rooms = [];
-      const colliders = [];
-      const doorFrames = [];
-      const pickups = [];
-      const world = new THREE.Group();
-      scene.add(world);
-
-      const roomSize = 8.4;
-      const step = 11.4;
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92 });
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 });
-      const lockMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.4 });
-      const exitMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x92400e, roughness: 0.35 });
-
-      let exitDoor = null;
-      let exitUnlocked = false;
-
-      function addBox(x, y, z, w, h, d, mat, lockedBy = null) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, y, z);
-        world.add(m);
-        if (h > 1) {
-          colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, lockedBy, mesh: m });
-        }
-        return m;
-      }
-
-      function buildWorld() {
-        rooms.length = 0;
-        colliders.length = 0;
-        doorFrames.length = 0;
-        world.clear();
-
-        const half = roomSize / 2;
-        const doorW = 2.8;
-        const segW = (roomSize - doorW) / 2;
-
-        for (let i = 0; i < 10; i++) {
-          const gx = i % 5;
-          const gz = Math.floor(i / 5);
-          const cx = (gx - 2) * step;
-          const cz = (gz - 0.5) * step;
-          rooms.push({ id: i, name: ROOM_NAMES[i], x: cx, z: cz, gx, gz });
-
-          addBox(cx, -0.2, cz, roomSize, 0.4, roomSize, floorMat);
-
-          // Передняя и задняя стены с дверным проёмом + рама
-          [-1, 1].forEach((dir) => {
-            const wz = cz + dir * half;
-            addBox(cx - doorW / 2 - segW / 2, 1.8, wz, segW, 3.6, 0.55, wallMat);
-            addBox(cx + doorW / 2 + segW / 2, 1.8, wz, segW, 3.6, 0.55, wallMat);
-            addBox(cx, 3.35, wz, doorW, 0.5, 0.55, frameMat);
-          });
-
-          if (gx === 0) addBox(cx - half, 1.8, cz, 0.55, 3.6, roomSize, wallMat);
-          if (gx === 4) addBox(cx + half, 1.8, cz, 0.55, 3.6, roomSize, wallMat);
-
-          if (gx < 4) {
-            const bx = cx + step / 2;
-            const bw = step - roomSize + 1.2;
-            addBox(bx, -0.2, cz, bw, 0.4, 3.4, floorMat);
-            addBox(bx, 1.8, cz - 1.85, bw, 3.6, 0.55, wallMat);
-            addBox(bx, 1.8, cz + 1.85, bw, 3.6, 0.55, wallMat);
-
-            if (i === 3) {
-              const bar = addBox(bx, 1.65, cz, 0.45, 3.3, 3.1, lockMat, 'server');
-              doorFrames.push({ keyId: 'server', label: 'Серверная', mesh: bar, x: bx, z: cz });
-            }
-            if (i === 7) {
-              const bar = addBox(bx, 1.65, cz, 0.45, 3.3, 3.1, lockMat, 'storage');
-              doorFrames.push({ keyId: 'storage', label: 'Склад №2', mesh: bar, x: bx, z: cz });
-            }
+    function interact() {
+      const p = state.player;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = Math.floor(p.x) + dx;
+          const ty = Math.floor(p.y) + dy;
+          const cell = map[ty]?.[tx];
+          if (cell === 2 && state.keys.has('server')) {
+            map[ty][tx] = 0;
+            showToast('Дверь в Серверную открыта!');
+            return;
           }
-        }
-
-        const exitRoom = rooms[9];
-        exitDoor = addBox(exitRoom.x, 1.65, exitRoom.z + half - 0.15, 2.7, 3.3, 0.45, exitMat);
-      }
-
-      const monsterMesh = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.45, 1.35, 6, 12),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, roughness: 0.5 })
-      );
-      scene.add(monsterMesh);
-
-      const fuseGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.95, 12);
-      const fuseMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.9 });
-      const keyGeo = new THREE.BoxGeometry(0.55, 0.22, 0.85);
-      const keyMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85 });
-      const batGeo = new THREE.BoxGeometry(0.45, 0.62, 0.38);
-      const batMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x16a34a, emissiveIntensity: 0.8 });
-
-      const state = {
-        running: false,
-        fusesCollected: 0,
-        fusesNeeded: 3,
-        keys: new Set(),
-        battery: 100,
-        flashlightOn: true,
-        player: { x: 0, z: 0, yaw: 0, radius: 0.55 },
-        monster: { x: 0, z: 0, active: false }
-      };
-
-      let toastTimer = null;
-      function showToast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.style.opacity = '1';
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
-      }
-
-      function spawnPickups(fusesNeeded) {
-        pickups.forEach((p) => scene.remove(p.mesh));
-        pickups.length = 0;
-
-        const fuseRooms = [1, 2, 3, 4, 5, 6, 7, 8];
-        for (let i = 0; i < fusesNeeded; i++) {
-          const r = rooms[fuseRooms[i % fuseRooms.length]];
-          const mesh = new THREE.Mesh(fuseGeo, fuseMat);
-          mesh.position.set(r.x + (i % 2 ? 1.5 : -1.5), 0.95, r.z - 1.1);
-          scene.add(mesh);
-          pickups.push({ type: 'fuse', mesh, taken: false });
-        }
-
-        [
-          { keyId: 'server', label: 'Ключ от Серверной', room: 2, ox: -1.4, oz: 1.4 },
-          { keyId: 'storage', label: 'Ключ от Склада №2', room: 6, ox: 1.4, oz: 1.4 }
-        ].forEach((k) => {
-          const r = rooms[k.room];
-          const mesh = new THREE.Mesh(keyGeo, keyMat);
-          mesh.position.set(r.x + k.ox, 0.95, r.z + k.oz);
-          scene.add(mesh);
-          pickups.push({ type: 'key', keyId: k.keyId, label: k.label, mesh, taken: false });
-        });
-
-        [1, 5, 7].forEach((roomIdx, idx) => {
-          const r = rooms[roomIdx];
-          const mesh = new THREE.Mesh(batGeo, batMat);
-          mesh.position.set(r.x + (idx - 1) * 1.1, 0.9, r.z + 1.8);
-          scene.add(mesh);
-          pickups.push({ type: 'battery', mesh, taken: false });
-        });
-      }
-
-      function startGame() {
-        const cfg = DIFFS[selectedDiff];
-        buildWorld();
-        spawnPickups(cfg.fuses);
-
-        exitUnlocked = false;
-        exitDoor.visible = true;
-        exitDoor.material.color.setHex(0xf59e0b);
-
-        state.running = true;
-        state.fusesCollected = 0;
-        state.fusesNeeded = cfg.fuses;
-        state.keys.clear();
-        state.battery = 100;
-        state.flashlightOn = true;
-        state.player = { x: rooms[0].x, z: rooms[0].z, yaw: 0, radius: 0.55 };
-
-        state.monster.active = cfg.monster;
-        state.monster.x = rooms[6].x;
-        state.monster.z = rooms[6].z;
-        monsterMesh.visible = cfg.monster;
-        monsterMesh.position.set(state.monster.x, 1.15, state.monster.z);
-
-        document.getElementById('menu').style.display = 'none';
-        document.getElementById('end-screen').style.display = 'none';
-        document.getElementById('hud').style.display = 'flex';
-        document.getElementById('flashlight-btn').textContent = 'Фонарик: ВКЛ';
-        showToast(`${cfg.label}: найди предохранителей ${cfg.fuses} и открой EXIT.`);
-      }
-
-      function endGame(win, reason) {
-        state.running = false;
-        document.getElementById('hud').style.display = 'none';
-        document.getElementById('end-title').textContent = win ? 'Побег успешен!' : 'Смена прервана';
-        document.getElementById('end-sub').textContent = reason;
-        document.getElementById('end-screen').style.display = 'flex';
-      }
-
-      document.getElementById('start-btn').addEventListener('click', startGame);
-      document.getElementById('retry-btn').addEventListener('click', startGame);
-
-      document.getElementById('flashlight-btn').addEventListener('click', () => {
-        if (state.battery <= 0 && !state.flashlightOn) {
-          showToast('Батарея разряжена! Ищи зелёные элементы.');
-          return;
-        }
-        state.flashlightOn = !state.flashlightOn;
-        document.getElementById('flashlight-btn').textContent = state.flashlightOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ';
-      });
-
-      function interact() {
-        for (const d of doorFrames) {
-          if (!d.mesh.visible) continue;
-          const dist = Math.hypot(d.x - state.player.x, d.z - state.player.z);
-          if (dist < 3.6 && state.keys.has(d.keyId)) {
-            d.mesh.visible = false;
-            const col = colliders.find((c) => c.mesh === d.mesh);
-            if (col) col.lockedBy = null;
-            showToast(`Дверь в «${d.label}» открыта!`);
+          if (cell === 3 && state.keys.has('storage')) {
+            map[ty][tx] = 0;
+            showToast('Дверь в Склад №2 открыта!');
+            return;
+          }
+          if (cell === 4) {
+            if (state.fuses >= state.fusesNeeded) {
+              endGame(true, `Собрано ${state.fusesNeeded}/${state.fusesNeeded} предохранителей. Ты сбежал!`);
+            } else {
+              showToast(`EXIT закрыт: нужно ${state.fuses}/${state.fusesNeeded} предохранителей.`);
+            }
             return;
           }
         }
-        const exitRoom = rooms[9];
-        const exitDist = Math.hypot(exitRoom.x - state.player.x, (exitRoom.z + roomSize / 2) - state.player.z);
-        if (exitDist < 3.8) {
-          if (state.fusesCollected >= state.fusesNeeded) {
-            endGame(true, `Ты собрал ${state.fusesNeeded}/${state.fusesNeeded} предохранителей и вышел через EXIT.`);
-          } else {
-            showToast(`EXIT закрыт: предохранителей ${state.fusesCollected}/${state.fusesNeeded}.`);
-          }
-        }
       }
-      document.getElementById('interact-btn').addEventListener('click', interact);
+      showToast('Рядом нет двери для взаимодействия.');
+    }
+    document.getElementById('interact-btn').addEventListener('click', interact);
 
-      const zone = document.getElementById('stick-zone');
-      const knob = document.getElementById('stick-knob');
-      let stickId = null;
-      const moveVec = { x: 0, y: 0 };
+    const zone = document.getElementById('stick-zone');
+    const knob = document.getElementById('stick-knob');
+    let stickId = null;
+    const moveVec = { x: 0, y: 0 };
 
-      zone.addEventListener('pointerdown', (e) => { stickId = e.pointerId; zone.setPointerCapture(stickId); });
-      zone.addEventListener('pointermove', (e) => {
-        if (e.pointerId !== stickId) return;
-        const r = zone.getBoundingClientRect();
-        const dx = e.clientX - (r.left + r.width / 2);
-        const dy = e.clientY - (r.top + r.height / 2);
-        const maxR = r.width / 2 - 24;
-        const len = Math.hypot(dx, dy) || 1;
-        const c = Math.min(len, maxR);
-        knob.style.transform = `translate(${(dx / len) * c}px, ${(dy / len) * c}px)`;
-        moveVec.x = ((dx / len) * c) / maxR;
-        moveVec.y = ((dy / len) * c) / maxR;
-      });
-      const resetStick = () => { stickId = null; moveVec.x = 0; moveVec.y = 0; knob.style.transform = 'translate(0,0)'; };
-      zone.addEventListener('pointerup', resetStick);
-      zone.addEventListener('pointercancel', resetStick);
+    zone.addEventListener('pointerdown', (e) => { stickId = e.pointerId; zone.setPointerCapture(stickId); });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== stickId) return;
+      const r = zone.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const maxR = r.width / 2 - 24;
+      const len = Math.hypot(dx, dy) || 1;
+      const c = Math.min(len, maxR);
+      knob.style.transform = `translate(${(dx / len) * c}px, ${(dy / len) * c}px)`;
+      moveVec.x = ((dx / len) * c) / maxR;
+      moveVec.y = ((dy / len) * c) / maxR;
+    });
+    const resetStick = () => { stickId = null; moveVec.x = 0; moveVec.y = 0; knob.style.transform = 'translate(0,0)'; };
+    zone.addEventListener('pointerup', resetStick);
+    zone.addEventListener('pointercancel', resetStick);
 
-      let lookId = null, lastX = 0;
-      renderer.domElement.addEventListener('pointerdown', (e) => { lookId = e.pointerId; lastX = e.clientX; });
-      renderer.domElement.addEventListener('pointermove', (e) => {
-        if (e.pointerId !== lookId) return;
-        state.player.yaw -= (e.clientX - lastX) * 0.0065;
-        lastX = e.clientX;
-      });
-      renderer.domElement.addEventListener('pointerup', () => { lookId = null; });
+    let lookId = null, lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => { lookId = e.pointerId; lastX = e.clientX; });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== lookId) return;
+      state.player.angle += (e.clientX - lastX) * 0.007;
+      lastX = e.clientX;
+    });
+    canvas.addEventListener('pointerup', () => { lookId = null; });
 
-      function hitsWall(nx, nz) {
-        const r = state.player.radius;
-        for (const c of colliders) {
-          if (c.mesh && !c.mesh.visible) continue;
-          if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) return true;
-        }
-        return false;
+    function isBlocked(x, y) {
+      const r = 0.25;
+      const pts = [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]];
+      for (const [px, py] of pts) {
+        const c = map[Math.floor(py)]?.[Math.floor(px)];
+        if (c === undefined || c === 1 || c === 2 || c === 3) return true;
       }
-
-      const mapCanvas = document.getElementById('minimap');
-      const mapCtx = mapCanvas.getContext('2d');
-      function drawMinimap(currentId) {
-        mapCtx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
-        rooms.forEach((r) => {
-          const mx = 14 + r.gx * 31;
-          const my = 18 + r.gz * 46;
-          mapCtx.fillStyle = r.id === currentId ? '#38bdf8' : (r.id === 9 ? (exitUnlocked ? '#22c55e' : '#f59e0b') : '#334155');
-          mapCtx.fillRect(mx, my, 24, 24);
-        });
-        const cur = rooms[currentId] || rooms[0];
-        const px = 14 + cur.gx * 31 + 12 + ((state.player.x - cur.x) / roomSize) * 16;
-        const py = 18 + cur.gz * 46 + 12 + ((state.player.z - cur.z) / roomSize) * 16;
-        mapCtx.fillStyle = '#22c55e';
-        mapCtx.beginPath(); mapCtx.arc(px, py, 4, 0, Math.PI * 2); mapCtx.fill();
-
-        if (state.monster.active) {
-          const mx = 88 + (state.monster.x / step) * 26;
-          const my = 56 + (state.monster.z / step) * 24;
-          mapCtx.fillStyle = '#ef4444';
-          mapCtx.beginPath(); mapCtx.arc(mx, my, 3.5, 0, Math.PI * 2); mapCtx.fill();
-        }
-      }
-
-      let prevT = performance.now();
-      function loop(now) {
-        const dt = Math.min((now - prevT) / 1000, 0.05);
-        prevT = now;
-
-        if (state.running) {
-          const cfg = DIFFS[selectedDiff];
-          const speed = 5.2;
-          const fx = -Math.sin(state.player.yaw), fz = -Math.cos(state.player.yaw);
-          const rx = Math.cos(state.player.yaw), rz = -Math.sin(state.player.yaw);
-          const vx = (fx * -moveVec.y + rx * moveVec.x) * speed * dt;
-          const vz = (fz * -moveVec.y + rz * moveVec.x) * speed * dt;
-          if (!hitsWall(state.player.x + vx, state.player.z)) state.player.x += vx;
-          if (!hitsWall(state.player.x, state.player.z + vz)) state.player.z += vz;
-
-          if (state.flashlightOn && state.battery > 0) {
-            state.battery = Math.max(0, state.battery - dt * 2.2);
-            if (state.battery === 0) {
-              state.flashlightOn = false;
-              document.getElementById('flashlight-btn').textContent = 'Фонарик: ВЫКЛ';
-              showToast('Батарея фонарика села!');
-            }
-          }
-          flashlight.intensity = (state.flashlightOn && state.battery > 0) ? (1.2 + (state.battery / 100) * 7.5) : 0;
-
-          pickups.forEach((p) => {
-            if (p.taken) return;
-            p.mesh.rotation.y += dt * 1.8;
-            if (Math.hypot(p.mesh.position.x - state.player.x, p.mesh.position.z - state.player.z) < 1.75) {
-              p.taken = true;
-              p.mesh.visible = false;
-              if (p.type === 'fuse') {
-                state.fusesCollected++;
-                showToast(`Предохранитель ${state.fusesCollected}/${state.fusesNeeded}`);
-                if (state.fusesCollected >= state.fusesNeeded && !exitUnlocked) {
-                  exitUnlocked = true;
-                  exitDoor.material.color.setHex(0x22c55e);
-                  showToast('Все предохранители собраны! Беги к EXIT.');
-                }
-              } else if (p.type === 'key') {
-                state.keys.add(p.keyId);
-                showToast(`Подобран: ${p.label}`);
-              } else if (p.type === 'battery') {
-                state.battery = Math.min(100, state.battery + 45);
-                showToast('Энергия фонарика +45%');
-              }
-            }
-          });
-
-          let danger = 0;
-          if (state.monster.active) {
-            const dx = state.player.x - state.monster.x;
-            const dz = state.player.z - state.monster.z;
-            const dist = Math.hypot(dx, dz) || 1;
-            const mult = state.flashlightOn ? 1.2 : 0.72;
-            const stepM = cfg.speed * mult * dt;
-            state.monster.x += (dx / dist) * stepM;
-            state.monster.z += (dz / dist) * stepM;
-            monsterMesh.position.set(state.monster.x, 1.15, state.monster.z);
-            danger = Math.max(0, Math.min(1, 1 - dist / 14));
-            if (dist < cfg.catchDist) endGame(false, 'Монстр настиг тебя в темноте.');
-          }
-          document.getElementById('danger').style.opacity = String(danger * 0.85);
-        }
-
-        camera.position.set(state.player.x, 1.65, state.player.z);
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = state.player.yaw;
-
-        let closest = rooms[0], best = Infinity;
-        for (const r of rooms) {
-          const d = Math.hypot(r.x - state.player.x, r.z - state.player.z);
-          if (d < best) { best = d; closest = r; }
-        }
-
-        document.getElementById('room-name').textContent = `Комната: ${closest.name}`;
-        document.getElementById('fuse-info').textContent = `Предохранители: ${state.fusesCollected} / ${state.fusesNeeded}`;
-        document.getElementById('key-info').textContent = `Ключи: ${state.keys.size} / 2`;
-        document.getElementById('exit-info').textContent = exitUnlocked ? 'EXIT: открыт' : 'EXIT: закрыт';
-        document.getElementById('bat-text').textContent = `${Math.round(state.battery)}%`;
-        document.getElementById('bat-bar').style.width = `${state.battery}%`;
-        drawMinimap(closest.id);
-
-        renderer.render(scene, camera);
-        requestAnimationFrame(loop);
-      }
-      requestAnimationFrame(loop);
-
-      addEventListener('resize', () => {
-        camera.aspect = innerWidth / innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(innerWidth, innerHeight);
-      });
+      return false;
     }
 
-    boot();
-  </script>
-</body>
-</html>
+    function currentRoom() {
+      let best = ROOM_CENTERS[0], bestD = Infinity;
+      for (const r of ROOM_CENTERS) {
+        const d = Math.hypot(r.x - state.player.x, r.y - state.player.y);
+        if (d < bestD) { bestD = d; best = r; }
+      }
+      return best;
+    }
+
+    function render3D() {
+      const w = canvas.width, h = canvas.height;
+      // Потолок и пол с мягкой подсветкой (чтобы даже с выключенным фонариком были видны комнаты)
+      const ceilGrad = ctx.createLinearGradient(0, 0, 0, h / 2);
+      ceilGrad.addColorStop(0, '#070b14');
+      ceilGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = ceilGrad;
+      ctx.fillRect(0, 0, w, h / 2);
+
+      const floorGrad = ctx.createLinearGradient(0, h / 2, 0, h);
+      floorGrad.addColorStop(0, '#1e293b');
+      floorGrad.addColorStop(1, '#090d16');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, h / 2, w, h / 2);
+
+      const rays = Math.min(220, Math.floor(w / 3));
+      const fov = Math.PI / 2.8;
+      const p = state.player;
+      const zBuf = new Float32Array(rays);
+
+      const activeTorch = state.flashlightOn && state.battery > 0;
+      const lightReach = activeTorch ? (5.5 + (state.battery / 100) * 10) : 3.2;
+
+      for (let i = 0; i < rays; i++) {
+        const rayAngle = p.angle - fov / 2 + (i / rays) * fov;
+        const cos = Math.cos(rayAngle), sin = Math.sin(rayAngle);
+        let dist = 0, hit = 0;
+        while (dist < 18) {
+          dist += 0.06;
+          const tx = p.x + cos * dist;
+          const ty = p.y + sin * dist;
+          const cell = map[Math.floor(ty)]?.[Math.floor(tx)];
+          if (cell && cell !== 0) { hit = cell; break; }
+        }
+        const corr = Math.max(0.18, dist * Math.cos(rayAngle - p.angle));
+        zBuf[i] = corr;
+        const wallH = Math.min(h * 1.35, h / corr);
+        const shade = Math.max(0.24, 1 - corr / lightReach);
+
+        let base = [100, 116, 139];
+        if (hit === 2 || hit === 3) base = [239, 68, 68];
+        if (hit === 4) base = exitUnlocked ? [34, 197, 94] : [245, 158, 11];
+
+        ctx.fillStyle = `rgb(${Math.round(base[0]*shade)},${Math.round(base[1]*shade)},${Math.round(base[2]*shade)})`;
+        ctx.fillRect((i / rays) * w, (h - wallH) / 2, Math.ceil(w / rays) + 1, wallH);
+      }
+
+      // Предохранители (цилиндры), ключи, батарейки и монстр
+      const sprites = items.filter((it) => !it.taken).map((it) => ({
+        x: it.x, y: it.y, color: it.color, type: it.type, scale: it.type === 'fuse' ? 0.52 : 0.36
+      }));
+      if (state.monster.active) {
+        sprites.push({ x: state.monster.x, y: state.monster.y, color: '#ef4444', type: 'monster', scale: 0.92 });
+      }
+      sprites.sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y));
+
+      for (const sp of sprites) {
+        const dx = sp.x - p.x, dy = sp.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        let rel = Math.atan2(dy, dx) - p.angle;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+        if (Math.abs(rel) > fov * 0.65 || dist < 0.25) continue;
+
+        const sx = (0.5 + rel / fov) * w;
+        const size = (h / dist) * sp.scale;
+        const colIdx = Math.max(0, Math.min(rays - 1, Math.floor((sx / w) * rays)));
+        if (zBuf
