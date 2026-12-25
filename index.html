@@ -43,3 +43,246 @@
       background: #22c55e; color: #052e16; font-weight: 700; font-size: 16px; cursor: pointer;
     }
   </style>
+</head>
+<body>
+  <div id="overlay">
+    <h1 style="margin:0;">Night Shift 3D — 10 комнат</h1>
+    <p style="margin:0; opacity:.8;">Собери 6 предохранителей. Джойстик — слева, свайп — поворот.</p>
+    <button id="start-btn">Начать обход</button>
+  </div>
+
+  <div id="hud">
+    <div class="top-row">
+      <div class="panel">
+        <div id="room-label">Комната: 1 / 10</div>
+        <div id="fuse-label">Предохранители: 0 / 6</div>
+      </div>
+      <canvas id="minimap" width="150" height="110"></canvas>
+    </div>
+    <div class="bottom-row">
+      <div id="stick-zone"><div id="stick-knob"></div></div>
+      <div class="panel" id="status-label">Исследуй коридоры</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070a12);
+    scene.fog = new THREE.Fog(0x070a12, 8, 38);
+
+    const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x64748b, 1.2));
+    const dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.1);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+
+    const rooms = [];
+    const colliders = [];
+    const roomSize = 8;
+    const step = 11;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95 });
+
+    for (let i = 0; i < 10; i++) {
+      const gx = i % 5;
+      const gz = Math.floor(i / 5);
+      const cx = (gx - 2) * step;
+      const cz = (gz - 0.5) * step;
+      rooms.push({ id: i + 1, x: cx, z: cz, w: roomSize, d: roomSize });
+
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(roomSize, 0.4, roomSize), floorMat);
+      floor.position.set(cx, -0.2, cz);
+      scene.add(floor);
+
+      const addWall = (x, z, w, d) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, 3.6, d), wallMat);
+        m.position.set(x, 1.8, z);
+        scene.add(m);
+        colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+      };
+
+      const half = roomSize / 2;
+      const door = 2.6;
+      addWall(cx - (half + door) / 4, cz - half, (half - door) / 2, 0.6);
+      addWall(cx + (half + door) / 4, cz - half, (half - door) / 2, 0.6);
+      addWall(cx - (half + door) / 4, cz + half, (half - door) / 2, 0.6);
+      addWall(cx + (half + door) / 4, cz + half, (half - door) / 2, 0.6);
+
+      if (gx === 0) addWall(cx - half, cz, 0.6, roomSize);
+      if (gx === 4) addWall(cx + half, cz, 0.6, roomSize);
+
+      if (gx < 4) {
+        const bridgeX = cx + step / 2;
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(step - roomSize + 1, 0.4, 3.2), floorMat);
+        bridge.position.set(bridgeX, -0.2, cz);
+        scene.add(bridge);
+        addWall(bridgeX, cz - 1.7, step - roomSize + 1, 0.6);
+        addWall(bridgeX, cz + 1.7, step - roomSize + 1, 0.6);
+      }
+    }
+
+    const fuses = [];
+    const fuseMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.7 });
+    const fuseRoomIndices = [1, 2, 4, 6, 8, 9];
+    fuseRoomIndices.forEach((idx) => {
+      const r = rooms[idx];
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.9, 12), fuseMat);
+      mesh.position.set(r.x + 1.5, 1.0, r.z - 1.2);
+      scene.add(mesh);
+      fuses.push({ mesh, collected: false });
+    });
+
+    const player = { x: rooms[0].x, z: rooms[0].z, yaw: 0, radius: 0.55 };
+    let started = false;
+    let collectedCount = 0;
+
+    const zone = document.getElementById('stick-zone');
+    const knob = document.getElementById('stick-knob');
+    let stickId = null;
+    let moveVec = { x: 0, y: 0 };
+
+    zone.addEventListener('pointerdown', (e) => {
+      stickId = e.pointerId;
+      zone.setPointerCapture(stickId);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== stickId) return;
+      const rect = zone.getBoundingClientRect();
+      const dx = e.clientX - (rect.left + rect.width / 2);
+      const dy = e.clientY - (rect.top + rect.height / 2);
+      const maxR = rect.width / 2 - 24;
+      const len = Math.hypot(dx, dy) || 1;
+      const clamped = Math.min(len, maxR);
+      const nx = (dx / len) * clamped;
+      const ny = (dy / len) * clamped;
+      knob.style.transform = `translate(${nx}px, ${ny}px)`;
+      moveVec.x = nx / maxR;
+      moveVec.y = ny / maxR;
+    });
+    const resetStick = () => {
+      stickId = null;
+      moveVec = { x: 0, y: 0 };
+      knob.style.transform = 'translate(0px, 0px)';
+    };
+    zone.addEventListener('pointerup', resetStick);
+    zone.addEventListener('pointercancel', resetStick);
+
+    let lookId = null, lastX = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.target !== renderer.domElement) return;
+      lookId = e.pointerId;
+      lastX = e.clientX;
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== lookId) return;
+      player.yaw -= (e.clientX - lastX) * 0.006;
+      lastX = e.clientX;
+    });
+    renderer.domElement.addEventListener('pointerup', () => { lookId = null; });
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      document.getElementById('overlay').style.display = 'none';
+      started = true;
+    });
+
+    function hitsWall(nx, nz) {
+      for (const c of colliders) {
+        if (nx + player.radius > c.minX && nx - player.radius < c.maxX &&
+            nz + player.radius > c.minZ && nz - player.radius < c.maxZ) return true;
+      }
+      return false;
+    }
+
+    const mapCanvas = document.getElementById('minimap');
+    const mapCtx = mapCanvas.getContext('2d');
+    const roomLabel = document.getElementById('room-label');
+    const fuseLabel = document.getElementById('fuse-label');
+    const statusLabel = document.getElementById('status-label');
+
+    function drawMinimap(currentRoom) {
+      mapCtx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+      rooms.forEach((r) => {
+        const mx = 75 + (r.x / step) * 24 - 9;
+        const my = 55 + (r.z / step) * 28 - 9;
+        mapCtx.fillStyle = r.id === currentRoom ? '#38bdf8' : '#334155';
+        mapCtx.fillRect(mx, my, 18, 18);
+      });
+      fuses.forEach((f) => {
+        if (f.collected) return;
+        const fx = 75 + (f.mesh.position.x / step) * 24;
+        const fy = 55 + (f.mesh.position.z / step) * 28;
+        mapCtx.fillStyle = '#facc15';
+        mapCtx.beginPath();
+        mapCtx.arc(fx, fy, 3, 0, Math.PI * 2);
+        mapCtx.fill();
+      });
+      const px = 75 + (player.x / step) * 24;
+      const py = 55 + (player.z / step) * 28;
+      mapCtx.fillStyle = '#22c55e';
+      mapCtx.beginPath();
+      mapCtx.arc(px, py, 4, 0, Math.PI * 2);
+      mapCtx.fill();
+    }
+
+    let prevT = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - prevT) / 1000, 0.05);
+      prevT = now;
+
+      if (started) {
+        const speed = 5.2;
+        const forwardX = -Math.sin(player.yaw);
+        const forwardZ = -Math.cos(player.yaw);
+        const rightX = Math.cos(player.yaw);
+        const rightZ = -Math.sin(player.yaw);
+
+        const vx = (forwardX * -moveVec.y + rightX * moveVec.x) * speed * dt;
+        const vz = (forwardZ * -moveVec.y + rightZ * moveVec.x) * speed * dt;
+
+        if (!hitsWall(player.x + vx, player.z)) player.x += vx;
+        if (!hitsWall(player.x, player.z + vz)) player.z += vz;
+
+        fuses.forEach((f) => {
+          if (!f.collected && Math.hypot(f.mesh.position.x - player.x, f.mesh.position.z - player.z) < 1.5) {
+            f.collected = true;
+            f.mesh.visible = false;
+            collectedCount++;
+            fuseLabel.textContent = `Предохранители: ${collectedCount} / 6`;
+            statusLabel.textContent = collectedCount === 6 ? 'Все предохранители собраны!' : 'Предохранитель найден';
+          }
+        });
+      }
+
+      camera.position.set(player.x, 1.65, player.z);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw;
+
+      let closest = rooms[0];
+      let bestDist = Infinity;
+      for (const r of rooms) {
+        const d = Math.hypot(r.x - player.x, r.z - player.z);
+        if (d < bestDist) { bestDist = d; closest = r; }
+      }
+      roomLabel.textContent = `Комната: ${closest.id} / 10`;
+      drawMinimap(closest.id);
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
