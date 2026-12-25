@@ -3,111 +3,491 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Night Shift 3D</title>
+  <meta name="theme-color" content="#05070d" />
+  <title>Night Shift: Прохождение</title>
   <style>
-    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#05070d; color:#f8fafc; font-family:system-ui,sans-serif; touch-action:none; }
-    canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
-    #menu, #hud { position:fixed; inset:0; z-index:5; }
-    #menu { display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; padding:20px; text-align:center; background:#05070d; }
-    #hud { display:none; pointer-events:none; padding:12px; }
-    .btn { padding:12px 18px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:#fff; font-weight:700; }
-    .active { background:#38bdf8; color:#082f49; border-color:#38bdf8; }
-    .primary { background:#22c55e; color:#052e16; border:0; }
-    #panel { pointer-events:auto; display:inline-block; background:rgba(9,13,24,.9); padding:10px 12px; border-radius:12px; font-size:13px; }
-    #err { position:fixed; left:10px; right:10px; bottom:10px; z-index:20; background:#7f1d1d; color:#fecaca; padding:8px 10px; border-radius:8px; font-size:12px; display:none; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #05070d; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
+      box-shadow: inset 0 0 110px 34px rgba(220, 38, 38, 0.85);
+    }
+    #hud {
+      position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none;
+      flex-direction: column; justify-content: space-between; padding: 12px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .card {
+      background: rgba(9, 13, 24, 0.9); border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.42;
+    }
+    .bar { width: 150px; height: 8px; border-radius: 999px; background: rgba(148,163,184,.25); overflow: hidden; margin-top: 4px; }
+    .bar > i { display: block; height: 100%; width: 100%; background: #facc15; }
+    #radar {
+      width: 170px; height: 112px; border-radius: 12px;
+      background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(148, 163, 184, 0.32);
+    }
+    .bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    #stick {
+      width: 124px; height: 124px; border-radius: 50%; position: relative; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.45);
+    }
+    #knob {
+      width: 48px; height: 48px; border-radius: 50%; position: absolute;
+      left: 38px; top: 38px; background: #f8fafc;
+    }
+    .actions { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; align-items: flex-end; }
+    .btn {
+      padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.38);
+      background: rgba(15, 23, 42, 0.95); color: #f8fafc; font-weight: 700; font-size: 13px;
+    }
+    .btn.primary { background: #22c55e; color: #052e16; border: 0; padding: 12px 22px; font-size: 15px; }
+    .btn.active { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
+    #toast {
+      position: fixed; left: 50%; bottom: 156px; transform: translateX(-50%); z-index: 9;
+      background: rgba(2, 6, 23, 0.95); border: 1px solid rgba(250, 204, 21, 0.6);
+      color: #fef08a; padding: 8px 14px; border-radius: 10px; font-size: 13px;
+      opacity: 0; transition: opacity 0.2s; pointer-events: none; text-align: center; max-width: 90vw;
+    }
+    .overlay {
+      position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
+      background: radial-gradient(circle at top, #111827 0%, #05070d 70%);
+    }
+    .hidden { display: none !important; }
+    .diff-wrap { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 460px; }
+    .records { font-size: 12px; color: #94a3b8; max-width: 420px; }
+    #err {
+      position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 30;
+      background: #7f1d1d; color: #fecaca; padding: 8px 10px; border-radius: 8px; font-size: 12px; display: none;
+    }
   </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
+  <canvas id="game"></canvas>
+  <div id="vignette"></div>
+  <div id="toast"></div>
   <div id="err"></div>
-  <div id="menu">
-    <h1 style="margin:0;">Night Shift 3D</h1>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:420px;">
-      <button type="button" class="btn" data-f="3" data-m="0">Практика (3)</button>
-      <button type="button" class="btn active" data-f="3" data-m="1">Нормальный (3)</button>
-      <button type="button" class="btn" data-f="5" data-m="1">Сложный (5)</button>
-      <button type="button" class="btn" data-f="7" data-m="1">Супер сложный (7)</button>
+
+  <div id="menu" class="overlay">
+    <h1 style="margin:0; font-size:28px;">Night Shift: Прохождение</h1>
+    <p style="margin:0; max-width:420px; opacity:.86; font-size:14px;">
+      Пройди 3 этапа смены, собирай жёлтые предохранители, открывай двери ключами и доберись до EXIT.
+    </p>
+    <div class="diff-wrap" id="diff-list">
+      <button type="button" class="btn" data-diff="practice">Практика</button>
+      <button type="button" class="btn" data-diff="easy">Лёгкий</button>
+      <button type="button" class="btn active" data-diff="normal">Нормальный</button>
+      <button type="button" class="btn" data-diff="hard">Сложный</button>
+      <button type="button" class="btn" data-diff="superhard">Супер сложный</button>
     </div>
-    <button type="button" class="btn primary" id="go">Начать смену</button>
+    <div id="diff-desc" class="records">Нормальный: монстр средней скорости, 3 этапа, стандартный расход батареи.</div>
+    <button type="button" class="btn primary" id="play-btn">Начать прохождение</button>
+    <div class="records" id="records"></div>
   </div>
+
+  <div id="end" class="overlay hidden">
+    <h2 id="end-title" style="margin:0; font-size:26px;"></h2>
+    <p id="end-sub" style="margin:0; max-width:400px; opacity:.88;"></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+      <button type="button" class="btn primary" id="again-btn">Пройти снова</button>
+      <button type="button" class="btn" id="menu-btn">В меню</button>
+    </div>
+  </div>
+
   <div id="hud">
-    <div id="panel">
-      <div id="st">Комната: КПП охраны</div>
-      <button type="button" class="btn" id="exitMenu" style="margin-top:8px;padding:6px 10px;">Меню</button>
+    <div class="row">
+      <div class="card">
+        <div id="stage-txt" style="font-weight:700;">Этап 1/3: Щитовая</div>
+        <div id="fuse-txt">Предохранители: 0 / 2</div>
+        <div id="key-txt">Ключи: нет</div>
+        <div id="time-txt">Время: 00:00</div>
+        <div>Фонарик: <span id="bat-txt">100%</span></div>
+        <div class="bar"><i id="bat-bar"></i></div>
+      </div>
+      <canvas id="radar" width="170" height="112"></canvas>
+    </div>
+    <div class="bottom">
+      <div id="stick"><div id="knob"></div></div>
+      <div class="actions">
+        <button type="button" class="btn" id="torch-btn">Фонарик: ВКЛ</button>
+        <button type="button" class="btn" id="act-btn">Открыть / EXIT</button>
+        <button type="button" class="btn" id="pause-btn">Меню</button>
+      </div>
     </div>
   </div>
+
   <script>
     const errEl = document.getElementById('err');
-    const showErr = (m) => { errEl.style.display = 'block'; errEl.textContent = m; };
-    window.onerror = (m, _, l) => showErr(`${m} (строка ${l})`);
+    window.onerror = (msg, _, line) => {
+      errEl.style.display = 'block';
+      errEl.textContent = `Ошибка: ${msg} (строка ${line})`;
+    };
 
-    let fusesNeed = 3, monsterOn = true, running = false, px = 2.5, py = 2.5, ang = 0, fuses = 0;
-    const rooms = ['КПП охраны','Коридор А','Щитовая','Архив','Серверная','Склад №1','Генераторная','Лаборатория','Склад №2','Шлюз EXIT'];
-    const map = [
-      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,4,1],
-      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,4,1],
-      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    const DIFFS = {
+      practice:  { name: 'Практика',      monster: false, speed: 0,    drain: 0.6,  fuseMult: 0, desc: 'Без монстра. Спокойно изучи этапы, двери и предохранители.' },
+      easy:      { name: 'Лёгкий',        monster: true,  speed: 1.25, drain: 1.4,  fuseMult: 0, desc: 'Медленный монстр, больше времени на поиск ключей.' },
+      normal:    { name: 'Нормальный',    monster: true,  speed: 1.85, drain: 2.1,  fuseMult: 0, desc: 'Баланс: 3 этапа, монстр реагирует на свет фонарика.' },
+      hard:      { name: 'Сложный',       monster: true,  speed: 2.45, drain: 2.9,  fuseMult: 1, desc: 'Быстрый монстр и +1 дополнительный предохранитель на этапах.' },
+      superhard: { name: 'Супер сложный', monster: true,  speed: 3.05, drain: 3.8,  fuseMult: 1, desc: 'Максимум давления: быстрое преследование и жёсткий расход энергии.' }
+    };
+
+    const STAGES = [
+      { title: 'Этап 1/3: Щитовая',   fuses: 2, needKey: false, spawn: [2.5, 2.5], monster: [9.5, 5.5], exit: [12.5, 2.5] },
+      { title: 'Этап 2/3: Серверная',  fuses: 3, needKey: true,  spawn: [2.5, 5.5], monster: [10.5, 2.5], exit: [12.5, 5.5] },
+      { title: 'Этап 3/3: Шлюз EXIT', fuses: 3, needKey: true,  spawn: [2.5, 2.5], monster: [8.5, 5.5], exit: [12.5, 4.0] }
     ];
 
-    document.querySelectorAll('[data-f]').forEach((b) => {
-      b.onclick = () => {
-        document.querySelectorAll('[data-f]').forEach((x) => x.classList.remove('active'));
-        b.classList.add('active');
-        fusesNeed = Number(b.dataset.f);
-        monsterOn = b.dataset.m === '1';
-      };
+    const BASE_MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+      [1,0,0,0,0,0,0,1,0,0,2,0,0,4,1],
+      [1,0,0,0,1,0,0,1,0,0,1,1,1,1,1],
+      [1,1,0,1,1,0,0,0,0,0,0,0,0,4,1],
+      [1,0,0,0,0,0,0,1,0,0,2,0,0,0,1],
+      [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const STORAGE_KEY = 'night_shift_records_v1';
+    function loadRecords() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveRecord(diffKey, sec) {
+      const rec = loadRecords();
+      if (!rec[diffKey] || sec < rec[diffKey]) rec[diffKey] = sec;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rec)); } catch {}
+      renderRecords();
+    }
+    function fmtTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(Math.floor(sec % 60)).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+    function renderRecords() {
+      const rec = loadRecords();
+      const parts = Object.keys(DIFFS).map((k) => `${DIFFS[k].name}: ${rec[k] ? fmtTime(rec[k]) : '—'}`);
+      document.getElementById('records').textContent = 'Рекорды прохождения — ' + parts.join(' · ');
+    }
+    renderRecords();
+
+    let diffKey = 'normal';
+    document.querySelectorAll('#diff-list .btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#diff-list .btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        diffKey = btn.dataset.diff;
+        document.getElementById('diff-desc').textContent = DIFFS[diffKey].desc;
+      });
     });
 
-    document.getElementById('go').onclick = () => {
-      try {
-        px = 2.5; py = 2.5; ang = 0; fuses = 0; running = true;
-        document.getElementById('menu').style.display = 'none';
-        document.getElementById('hud').style.display = 'block';
-      } catch (e) { showErr(e.message); }
-    };
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const radar = document.getElementById('radar');
+    const rctx = radar.getContext('2d');
 
-    document.getElementById('exitMenu').onclick = () => {
+    let map = [];
+    let items = [];
+    let running = false;
+    let stageIdx = 0;
+    let fusesGot = 0;
+    let fusesNeed = 2;
+    let hasKey = false;
+    let doorOpen = false;
+    let battery = 100;
+    let torchOn = true;
+    let elapsed = 0;
+    let player = { x: 2.5, y: 2.5, ang: 0 };
+    let monster = { x: 9.5, y: 5.5, active: false };
+
+    let toastTimer = null;
+    function toast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+    }
+
+    function loadStage(idx) {
+      stageIdx = idx;
+      const st = STAGES[idx];
+      const cfg = DIFFS[diffKey];
+      map = BASE_MAP.map((r) => r.slice());
+      doorOpen = !st.needKey;
+      if (doorOpen) {
+        for (let y = 0; y < map.length; y++) {
+          for (let x = 0; x < map[y].length; x++) if (map[y][x] === 2) map[y][x] = 0;
+        }
+      }
+      hasKey = false;
+      fusesGot = 0;
+      fusesNeed = st.fuses + (idx < 2 ? cfg.fuseMult : 0);
+
+      player = { x: st.spawn[0], y: st.spawn[1], ang: 0 };
+      monster = { x: st.monster[0], y: st.monster[1], active: cfg.monster };
+
+      const spots = [[5.5, 1.8], [8.8, 1.8], [5.5, 5.8], [8.8, 5.8], [1.8, 5.8], [12.5, 1.5]];
+      items = [];
+      for (let i = 0; i < fusesNeed; i++) {
+        const [x, y] = spots[i % spots.length];
+        items.push({ type: 'fuse', x, y, color: '#facc15', taken: false });
+      }
+      if (st.needKey) {
+        items.push({ type: 'key', x: 5.5, y: 3.8, color: '#38bdf8', taken: false });
+      }
+      items.push({ type: 'bat', x: 8.8, y: 3.8, color: '#4ade80', taken: false });
+
+      toast(`${st.title}: собери ${fusesNeed} предохранителя${st.needKey ? ' и ключ' : ''}.`);
+    }
+
+    function startRun() {
+      elapsed = 0;
+      battery = 100;
+      torchOn = true;
+      document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
+      document.getElementById('menu').classList.add('hidden');
+      document.getElementById('end').classList.add('hidden');
+      document.getElementById('hud').style.display = 'flex';
+      running = true;
+      loadStage(0);
+    }
+
+    function finishRun(win, reason) {
       running = false;
       document.getElementById('hud').style.display = 'none';
-      document.getElementById('menu').style.display = 'flex';
-    };
-
-    const c = document.getElementById('c'), ctx = c.getContext('2d');
-    let lx = null;
-    c.addEventListener('pointerdown', (e) => { lx = e.clientX; });
-    c.addEventListener('pointermove', (e) => {
-      if (!running || lx === null) return;
-      ang += (e.clientX - lx) * 0.008; lx = e.clientX;
-      const nx = px + Math.cos(ang) * 0.18, ny = py + Math.sin(ang) * 0.18;
-      if (map[Math.floor(ny)]?.[Math.floor(nx)] === 0) { px = nx; py = ny; }
-    });
-    c.addEventListener('pointerup', () => { lx = null; });
-
-    function draw() {
-      c.width = innerWidth; c.height = innerHeight;
-      ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, c.width, c.height / 2);
-      ctx.fillStyle = '#1e293b'; ctx.fillRect(0, c.height / 2, c.width, c.height / 2);
-      const rays = 120, fov = 1.05;
-      for (let i = 0; i < rays; i++) {
-        const ra = ang - fov / 2 + (i / rays) * fov;
-        let d = 0, hit = 1;
-        while (d < 12) {
-          d += 0.08;
-          const cell = map[Math.floor(py + Math.sin(ra) * d)]?.[Math.floor(px + Math.cos(ra) * d)];
-          if (cell) { hit = cell; break; }
-        }
-        const h = Math.min(c.height, c.height / Math.max(0.2, d));
-        ctx.fillStyle = hit === 4 ? '#f59e0b' : '#64748b';
-        ctx.fillRect((i / rays) * c.width, (c.height - h) / 2, c.width / rays + 1, h);
-      }
-      const rIdx = Math.min(rooms.length - 1, Math.max(0, Math.floor(px / 1.6)));
-      document.getElementById('st').textContent =
-        `Комната: ${rooms[rIdx]} | Цель: ${fuses}/${fusesNeed} | Монстр: ${monsterOn ? 'да' : 'нет'}`;
-      requestAnimationFrame(draw);
+      document.getElementById('end').classList.remove('hidden');
+      document.getElementById('end-title').textContent = win ? 'Смена пройдена!' : 'Вас поймали';
+      document.getElementById('end-sub').textContent = `${reason} Время: ${fmtTime(elapsed)}.`;
+      if (win) saveRecord(diffKey, elapsed);
     }
-    draw();
+
+    document.getElementById('play-btn').addEventListener('click', startRun);
+    document.getElementById('again-btn').addEventListener('click', startRun);
+    document.getElementById('menu-btn').addEventListener('click', () => {
+      running = false;
+      document.getElementById('end').classList.add('hidden');
+      document.getElementById('menu').classList.remove('hidden');
+    });
+    document.getElementById('pause-btn').addEventListener('click', () => {
+      running = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('menu').classList.remove('hidden');
+    });
+
+    document.getElementById('torch-btn').addEventListener('click', () => {
+      if (battery <= 0 && !torchOn) { toast('Батарея села! Ищи зелёный элемент.'); return; }
+      torchOn = !torchOn;
+      document.getElementById('torch-btn').textContent = torchOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ';
+    });
+
+    document.getElementById('act-btn').addEventListener('click', () => {
+      const tx = Math.floor(player.x + Math.cos(player.ang) * 1.1);
+      const ty = Math.floor(player.y + Math.sin(player.ang) * 1.1);
+      const cell = map[ty]?.[tx];
+      if (cell === 2) {
+        if (hasKey) {
+          map[ty][tx] = 0;
+          doorOpen = true;
+          toast('Дверь открыта ключом!');
+        } else {
+          toast('Нужен синий ключ для этой двери.');
+        }
+        return;
+      }
+      if (cell === 4 || Math.hypot(player.x - STAGES[stageIdx].exit[0], player.y - STAGES[stageIdx].exit[1]) < 1.6) {
+        if (fusesGot >= fusesNeed) {
+          if (stageIdx + 1 < STAGES.length) {
+            loadStage(stageIdx + 1);
+          } else {
+            finishRun(true, `Пройдены все 3 этапа на сложности «${DIFFS[diffKey].name}».`);
+          }
+        } else {
+          toast(`Собери ещё предохранителей: ${fusesGot}/${fusesNeed}.`);
+        }
+      }
+    });
+
+    const stick = document.getElementById('stick');
+    const knob = document.getElementById('knob');
+    let stickId = null;
+    const vec = { x: 0, y: 0 };
+    stick.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stick.setPointerCapture(stickId); });
+    stick.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== stickId) return;
+      const r = stick.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const maxR = r.width / 2 - 24;
+      const len = Math.hypot(dx, dy) || 1;
+      const c = Math.min(len, maxR);
+      knob.style.transform = `translate(${(dx / len) * c}px, ${(dy / len) * c}px)`;
+      vec.x = ((dx / len) * c) / maxR;
+      vec.y = ((dy / len) * c) / maxR;
+    });
+    const resetStick = () => { stickId = null; vec.x = 0; vec.y = 0; knob.style.transform = 'translate(0,0)'; };
+    stick.addEventListener('pointerup', resetStick);
+    stick.addEventListener('pointercancel', resetStick);
+
+    let lookId = null, lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => { lookId = e.pointerId; lastX = e.clientX; });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== lookId) return;
+      player.ang += (e.clientX - lastX) * 0.007;
+      lastX = e.clientX;
+    });
+    canvas.addEventListener('pointerup', () => { lookId = null; });
+
+    function blocked(x, y) {
+      const r = 0.24;
+      for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
+        const c = map[Math.floor(py)]?.[Math.floor(px)];
+        if (c === undefined || c === 1 || c === 2) return true;
+      }
+      return false;
+    }
+
+    function render() {
+      const w = canvas.width = Math.max(320, innerWidth);
+      const h = canvas.height = Math.max(240, innerHeight);
+      ctx.fillStyle = '#090f1d'; ctx.fillRect(0, 0, w, h / 2);
+      ctx.fillStyle = '#1b2434'; ctx.fillRect(0, h / 2, w, h / 2);
+
+      const rays = Math.min(200, Math.floor(w / 3));
+      const fov = 1.08;
+      const zbuf = new Float32Array(rays);
+      const light = (torchOn && battery > 0) ? (5 + battery * 0.1) : 2.8;
+
+      for (let i = 0; i < rays; i++) {
+        const ra = player.ang - fov / 2 + (i / rays) * fov;
+        const cos = Math.cos(ra), sin = Math.sin(ra);
+        let d = 0, hit = 1;
+        while (d < 15) {
+          d += 0.06;
+          const c = map[Math.floor(player.y + sin * d)]?.[Math.floor(player.x + cos * d)];
+          if (c) { hit = c; break; }
+        }
+        const corr = Math.max(0.18, d * Math.cos(ra - player.ang));
+        zbuf[i] = corr;
+        const wh = Math.min(h * 1.3, h / corr);
+        const shade = Math.max(0.22, 1 - corr / light);
+        let col = [100, 116, 139];
+        if (hit === 2) col = [239, 68, 68];
+        if (hit === 4) col = fusesGot >= fusesNeed ? [34, 197, 94] : [245, 158, 11];
+        ctx.fillStyle = `rgb(${col[0]*shade|0},${col[1]*shade|0},${col[2]*shade|0})`;
+        ctx.fillRect((i / rays) * w, (h - wh) / 2, w / rays + 1, wh);
+      }
+
+      const sprites = items.filter((it) => !it.taken).map((it) => ({ ...it, s: 0.45 }));
+      if (monster.active) sprites.push({ type: 'm', x: monster.x, y: monster.y, color: '#ef4444', s: 0.9 });
+      sprites.sort((a, b) => Math.hypot(b.x - player.x, b.y - player.y) - Math.hypot(a.x - player.x, a.y - player.y));
+
+      for (const sp of sprites) {
+        const dx = sp.x - player.x, dy = sp.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        let rel = Math.atan2(dy, dx) - player.ang;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+        if (Math.abs(rel) > fov * 0.65 || dist < 0.25) continue;
+        const sx = (0.5 + rel / fov) * w;
+        const sz = (h / dist) * sp.s;
+        const idx = Math.max(0, Math.min(rays - 1, (sx / w) * rays | 0));
+        if (zbuf[idx] < dist) continue;
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(sx - sz * 0.35, h / 2 - sz / 2 + (sp.type === 'm' ? 0 : sz * 0.4), sz * 0.7, sz);
+      }
+
+      const grad = ctx.createRadialGradient(w/2, h/2, w*0.08, w/2, h/2, w*0.62);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, torchOn && battery > 0 ? 'rgba(2,6,23,.3)' : 'rgba(2,6,23,.65)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+
+      // Радар
+      rctx.clearRect(0, 0, radar.width, radar.height);
+      const cell = 10.2;
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          const v = map[y][x];
+          rctx.fillStyle = v === 1 ? '#475569' : v === 2 ? '#ef4444' : v === 4 ? (fusesGot >= fusesNeed ? '#22c55e' : '#f59e0b') : '#0f172a';
+          rctx.fillRect(8 + x * cell, 16 + y * cell, cell - 1, cell - 1);
+        }
+      }
+      for (const it of items) {
+        if (it.taken) continue;
+        rctx.fillStyle = it.color;
+        rctx.fillRect(8 + it.x * cell - 2, 16 + it.y * cell - 2, 4, 4);
+      }
+      rctx.fillStyle = '#22c55e';
+      rctx.beginPath(); rctx.arc(8 + player.x * cell, 16 + player.y * cell, 3.5, 0, Math.PI * 2); rctx.fill();
+      if (monster.active) {
+        rctx.fillStyle = '#ef4444';
+        rctx.beginPath(); rctx.arc(8 + monster.x * cell, 16 + monster.y * cell, 3.5, 0, Math.PI * 2); rctx.fill();
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+
+      if (running) {
+        elapsed += dt;
+        const cfg = DIFFS[diffKey];
+        const spd = 3.2;
+        const fx = Math.cos(player.ang), fy = Math.sin(player.ang);
+        const rx = -fy, ry = fx;
+        const vx = (fx * -vec.y + rx * vec.x) * spd * dt;
+        const vy = (fy * -vec.y + ry * vec.x) * spd * dt;
+        if (!blocked(player.x + vx, player.y)) player.x += vx;
+        if (!blocked(player.x, player.y + vy)) player.y += vy;
+
+        if (torchOn && battery > 0) {
+          battery = Math.max(0, battery - dt * cfg.drain);
+          if (battery === 0) { torchOn = false; document.getElementById('torch-btn').textContent = 'Фонарик: ВЫКЛ'; toast('Батарея разряжена!'); }
+        }
+
+        for (const it of items) {
+          if (it.taken) continue;
+          if (Math.hypot(it.x - player.x, it.y - player.y) < 0.85) {
+            it.taken = true;
+            if (it.type === 'fuse') { fusesGot++; toast(`Предохранитель ${fusesGot}/${fusesNeed}`); }
+            else if (it.type === 'key') { hasKey = true; toast('Подобран ключ от двери!'); }
+            else if (it.type === 'bat') { battery = Math.min(100, battery + 45); toast('Энергия фонарика +45%'); }
+          }
+        }
+
+        let danger = 0;
+        if (monster.active) {
+          const dx = player.x - monster.x, dy = player.y - monster.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const mult = torchOn && battery > 0 ? 1.2 : 0.72;
+          const step = cfg.speed * mult * dt;
+          const nx = monster.x + (dx / dist) * step;
+          const ny = monster.y + (dy / dist) * step;
+          if (!blocked(nx, monster.y)) monster.x = nx;
+          if (!blocked(monster.x, ny)) monster.y = ny;
+          danger = Math.max(0, Math.min(1, 1 - dist / 7.5));
+          if (dist < 0.72) finishRun(false, 'Монстр настиг тебя.');
+        }
+        document.getElementById('vignette').style.opacity = String(danger * 0.85);
+
+        document.getElementById('stage-txt').textContent = STAGES[stageIdx].title;
+        document.getElementById('fuse-txt').textContent = `Предохранители: ${fusesGot} / ${fusesNeed}`;
+        document.getElementById('key-txt').textContent = `Ключи: ${hasKey ? 'есть' : 'нет'}`;
+        document.getElementById('time-txt').textContent = `Время: ${fmtTime(elapsed)}`;
+        document.getElementById('bat-txt').textContent = `${Math.round(battery)}%`;
+        document.getElementById('bat-bar').style.width = `${battery}%`;
+      }
+
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
