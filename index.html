@@ -32,8 +32,8 @@
     }
     .bar > i { display: block; height: 100%; width: 100%; background: #facc15; }
     #minimap {
-      width: 192px; height: 112px; border-radius: 12px;
-      background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(148, 163, 184, 0.35);
+      width: 248px; height: 132px; border-radius: 12px;
+      background: rgba(9, 13, 24, 0.94); border: 1px solid rgba(148, 163, 184, 0.35);
     }
     .bottom-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
     #stick {
@@ -80,7 +80,7 @@
   <div id="menu" class="overlay">
     <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
     <p style="margin:0; max-width:420px; opacity:.86; font-size:14px;">
-      10 комнат, 2 двери под ключи, предохранители, батарейки, фонарик и EXIT.
+      10 комнат с названиями, двери под ключи, предохранители, батарейки, фонарик и EXIT.
     </p>
     <div class="diff-grid" id="diffs">
       <button type="button" class="btn" data-d="practice">Практика (3, без монстра)</button>
@@ -108,7 +108,7 @@
         <div>Фонарик: <span id="bat-txt">100%</span></div>
         <div class="bar"><i id="bat-bar"></i></div>
       </div>
-      <canvas id="minimap" width="192" height="112"></canvas>
+      <canvas id="minimap" width="248" height="132"></canvas>
     </div>
     <div class="bottom-row">
       <div id="stick"><div id="knob"></div></div>
@@ -127,7 +127,6 @@
       errBox.textContent = `Ошибка: ${e.message || 'скрипт'} (строка ${e.lineno || '?'})`;
     });
 
-    // Звук через Web Audio API (безопасно, без внешних файлов)
     let actx = null;
     function snd(freq, dur, type = 'sine', vol = 0.05) {
       try {
@@ -154,35 +153,30 @@
       superhard: { name: 'Супер сложный', fuses: 7, monster: true,  speed: 3.15, drain: 3.6,  catchDist: 0.90 }
     };
 
-    const ROOM_NAMES = [
-      'КПП охраны', 'Коридор А', 'Щитовая', 'Архив', 'Серверная',
-      'Склад №1', 'Генераторная', 'Лаборатория', 'Склад №2', 'Шлюз EXIT'
+    const ROOMS = [
+      { id: 0, name: 'КПП охраны',   short: 'КПП',  x0: 1,  y0: 1, x1: 4,  y1: 4, cx: 2.5,  cy: 2.5,  tint: [96, 125, 158] },
+      { id: 1, name: 'Коридор А',    short: 'КорА', x0: 5,  y0: 1, x1: 8,  y1: 4, cx: 6.5,  cy: 2.5,  tint: [108, 120, 140] },
+      { id: 2, name: 'Щитовая',      short: 'Щит',  x0: 9,  y0: 1, x1: 12, y1: 4, cx: 10.5, cy: 2.5,  tint: [130, 124, 92] },
+      { id: 3, name: 'Архив',        short: 'Арх',  x0: 13, y0: 1, x1: 16, y1: 4, cx: 14.5, cy: 2.5,  tint: [110, 102, 136] },
+      { id: 4, name: 'Серверная',    short: 'Серв', x0: 17, y0: 1, x1: 21, y1: 4, cx: 19.0, cy: 2.5,  tint: [82, 126, 148] },
+      { id: 5, name: 'Склад №1',     short: 'Скл1', x0: 1,  y0: 5, x1: 4,  y1: 8, cx: 2.5,  cy: 6.5,  tint: [120, 106, 94] },
+      { id: 6, name: 'Генераторная', short: 'Ген',  x0: 5,  y0: 5, x1: 8,  y1: 8, cx: 6.5,  cy: 6.5,  tint: [134, 114, 78] },
+      { id: 7, name: 'Лаборатория',  short: 'Лаб',  x0: 9,  y0: 5, x1: 12, y1: 8, cx: 10.5, cy: 6.5,  tint: [88, 128, 120] },
+      { id: 8, name: 'Склад №2',     short: 'Скл2', x0: 13, y0: 5, x1: 16, y1: 8, cx: 14.5, cy: 6.5,  tint: [122, 96, 104] },
+      { id: 9, name: 'Шлюз EXIT',    short: 'EXIT', x0: 17, y0: 5, x1: 21, y1: 8, cx: 19.0, cy: 6.5,  tint: [90, 140, 110] }
     ];
 
-    // 1 = стена, 2 = дверь Серверной (ключ server), 3 = дверь Склада №2 (ключ storage), 4 = EXIT
+    // 1 = стена, 2 = дверь Серверной, 3 = дверь Склада №2, 4 = EXIT
     const BASE_MAP = [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,2,0,0,0,1,0,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1],
       [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,1],
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,2,0,0,0,1,0,1],
-      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,3,0,0,0,1,4,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,1],
+      [1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,1,0,1,1,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,4,1],
       [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,4,1],
-      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,3,0,0,0,1,4,1],
+      [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,4,1],
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
-    ];
-
-    const ROOM_CENTERS = [
-      { id: 0, x: 2.5,  y: 2.5 },
-      { id: 1, x: 6.5,  y: 2.5 },
-      { id: 2, x: 10.5, y: 2.5 },
-      { id: 3, x: 14.5, y: 2.5 },
-      { id: 4, x: 18.5, y: 2.5 },
-      { id: 5, x: 2.5,  y: 6.5 },
-      { id: 6, x: 6.5,  y: 6.5 },
-      { id: 7, x: 10.5, y: 6.5 },
-      { id: 8, x: 14.5, y: 6.5 },
-      { id: 9, x: 20.5, y: 6.5 }
     ];
 
     let selectedDiff = 'normal';
@@ -237,11 +231,11 @@
       items = [];
       const fuseRooms = [1, 2, 3, 4, 5, 6, 7, 8];
       for (let i = 0; i < fusesNeed; i++) {
-        const c = ROOM_CENTERS[fuseRooms[i % fuseRooms.length]];
-        items.push({ type: 'fuse', label: 'Предохранитель', x: c.x + (i % 2 ? 0.55 : -0.55), y: c.y - 0.45, color: '#facc15', taken: false });
+        const r = ROOMS[fuseRooms[i % fuseRooms.length]];
+        items.push({ type: 'fuse', label: 'Предохранитель', x: r.cx + (i % 2 ? 0.55 : -0.55), y: r.cy - 0.4, color: '#facc15', taken: false });
       }
-      items.push({ type: 'key', keyId: 'server', label: 'Ключ от Серверной', x: 10.5, y: 3.1, color: '#38bdf8', taken: false });
-      items.push({ type: 'key', keyId: 'storage', label: 'Ключ от Склада №2', x: 6.5, y: 7.1, color: '#38bdf8', taken: false });
+      items.push({ type: 'key', keyId: 'server', label: 'Ключ от Серверной', x: 10.5, y: 3.0, color: '#38bdf8', taken: false });
+      items.push({ type: 'key', keyId: 'storage', label: 'Ключ от Склада №2', x: 6.5, y: 7.0, color: '#38bdf8', taken: false });
       items.push({ type: 'bat', label: 'Батарея', x: 6.5, y: 2.0, color: '#4ade80', taken: false });
       items.push({ type: 'bat', label: 'Батарея', x: 14.5, y: 7.0, color: '#4ade80', taken: false });
       items.push({ type: 'bat', label: 'Батарея', x: 18.5, y: 2.0, color: '#4ade80', taken: false });
@@ -377,9 +371,13 @@
     }
 
     function currentRoom() {
-      let best = ROOM_CENTERS[0], bestD = Infinity;
-      for (const r of ROOM_CENTERS) {
-        const d = Math.hypot(r.x - state.player.x, r.y - state.player.y);
+      const x = state.player.x, y = state.player.y;
+      for (const r of ROOMS) {
+        if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r;
+      }
+      let best = ROOMS[0], bestD = Infinity;
+      for (const r of ROOMS) {
+        const d = Math.hypot(r.cx - x, r.cy - y);
         if (d < bestD) { bestD = d; best = r; }
       }
       return best;
@@ -389,8 +387,8 @@
       const w = canvas.width, h = canvas.height;
       const torchActive = state.torchOn && state.battery > 0;
       const batRatio = state.battery / 100;
+      const room = currentRoom();
 
-      // Потолок и пол
       const ceil = ctx.createLinearGradient(0, 0, 0, h / 2);
       ceil.addColorStop(0, torchActive ? '#0c1526' : '#050811');
       ceil.addColorStop(1, torchActive ? '#263449' : '#101622');
@@ -407,32 +405,53 @@
       const fov = Math.PI / 2.75;
       const p = state.player;
       const zBuf = new Float32Array(rays);
-      const reach = torchActive ? (6.5 + batRatio * 10.5) : 3.2;
+      const reach = torchActive ? (7.5 + batRatio * 11.5) : 3.2;
 
       for (let i = 0; i < rays; i++) {
-        const norm = (i / rays) - 0.5; // -0.5..0.5
+        const norm = (i / rays) - 0.5;
         const rayAngle = p.angle + norm * fov;
         const cos = Math.cos(rayAngle), sin = Math.sin(rayAngle);
-        let dist = 0, hit = 1;
+        let dist = 0, hit = 1, hitX = 0, hitY = 0;
         while (dist < 18) {
-          dist += 0.06;
-          const cell = map[Math.floor(p.y + sin * dist)]?.[Math.floor(p.x + cos * dist)];
+          dist += 0.05;
+          hitX = p.x + cos * dist;
+          hitY = p.y + sin * dist;
+          const cell = map[Math.floor(hitY)]?.[Math.floor(hitX)];
           if (cell && cell !== 0) { hit = cell; break; }
         }
         const corr = Math.max(0.18, dist * Math.cos(rayAngle - p.angle));
         zBuf[i] = corr;
         const wallH = Math.min(h * 1.35, h / corr);
+        const topY = (h - wallH) / 2;
+        const colW = Math.ceil(w / rays) + 1;
+        const colX = (i / rays) * w;
 
-        // Усиление луча фонарика в центре экрана
-        const centerBoost = torchActive ? Math.max(0, 1 - Math.abs(norm) * 2.7) * 0.36 : 0;
-        const shade = Math.max(torchActive ? 0.24 : 0.11, Math.min(1.15, (1 - corr / reach) + centerBoost));
+        const centerBoost = torchActive ? Math.max(0, 1 - Math.abs(norm) * 2.6) * 0.4 : 0;
+        const shade = Math.max(torchActive ? 0.25 : 0.1, Math.min(1.18, (1 - corr / reach) + centerBoost));
 
-        let base = [110, 128, 152];
-        if (hit === 2 || hit === 3) base = [239, 68, 68];
-        if (hit === 4) base = exitUnlocked ? [34, 197, 94] : [245, 158, 11];
+        const frac = (hitX - Math.floor(hitX)) + (hitY - Math.floor(hitY));
+        const isEdge = (frac % 1) < 0.08 || (frac % 1) > 0.92;
 
-        ctx.fillStyle = `rgb(${Math.min(255, base[0]*shade|0)},${Math.min(255, base[1]*shade|0)},${Math.min(255, base[2]*shade|0)})`;
-        ctx.fillRect((i / rays) * w, (h - wallH) / 2, Math.ceil(w / rays) + 1, wallH);
+        if (hit === 2 || hit === 3) {
+          ctx.fillStyle = `rgb(${(71*shade)|0},${(85*shade)|0},${(105*shade)|0})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+          const inset = wallH * 0.12;
+          ctx.fillStyle = `rgb(${(185*shade)|0},${(45*shade)|0},${(45*shade)|0})`;
+          ctx.fillRect(colX, topY + inset, colW, wallH - inset * 2);
+          ctx.fillStyle = `rgb(${(250*shade)|0},${(204*shade)|0},${(21*shade)|0})`;
+          ctx.fillRect(colX, topY + wallH * 0.52, colW, Math.max(2, wallH * 0.05));
+        } else if (hit === 4) {
+          const c = exitUnlocked ? [34, 197, 94] : [245, 158, 11];
+          ctx.fillStyle = `rgb(${(c[0]*shade)|0},${(c[1]*shade)|0},${(c[2]*shade)|0})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+          ctx.fillStyle = 'rgba(15,23,42,0.55)';
+          ctx.fillRect(colX, topY + wallH * 0.18, colW, wallH * 0.64);
+        } else {
+          const base = room.tint;
+          const edgeMul = isEdge ? 0.62 : 1;
+          ctx.fillStyle = `rgb(${Math.min(255, base[0]*shade*edgeMul|0)},${Math.min(255, base[1]*shade*edgeMul|0)},${Math.min(255, base[2]*shade*edgeMul|0)})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+        }
       }
 
       const sprites = items.filter((it) => !it.taken).map((it) => ({
@@ -463,16 +482,15 @@
         ctx.globalAlpha = 1;
       }
 
-      // Конус света фонарика (явно меняет вид при ВКЛ/ВЫКЛ)
-      const beamR = torchActive ? w * (0.34 + batRatio * 0.28) : w * 0.22;
+      const beamR = torchActive ? w * (0.36 + batRatio * 0.28) : w * 0.2;
       const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.04, w / 2, h / 2, beamR);
       if (torchActive) {
-        grad.addColorStop(0, 'rgba(254, 249, 195, 0.14)');
-        grad.addColorStop(0.55, 'rgba(2, 6, 23, 0.12)');
-        grad.addColorStop(1, 'rgba(2, 6, 23, 0.56)');
+        grad.addColorStop(0, 'rgba(254, 249, 195, 0.16)');
+        grad.addColorStop(0.55, 'rgba(2, 6, 23, 0.08)');
+        grad.addColorStop(1, 'rgba(2, 6, 23, 0.54)');
       } else {
-        grad.addColorStop(0, 'rgba(2, 6, 23, 0.45)');
-        grad.addColorStop(1, 'rgba(2, 6, 23, 0.84)');
+        grad.addColorStop(0, 'rgba(2, 6, 23, 0.5)');
+        grad.addColorStop(1, 'rgba(2, 6, 23, 0.88)');
       }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
@@ -480,34 +498,53 @@
 
     function drawMinimap(roomId) {
       mctx.clearRect(0, 0, mini.width, mini.height);
-      const cell = 7.8;
+      const cell = 10.2;
+      const ox = 6, oy = 18;
+
       for (let y = 0; y < map.length; y++) {
         for (let x = 0; x < map[y].length; x++) {
           const v = map[y][x];
-          if (v === 1) mctx.fillStyle = '#475569';
+          if (v === 1) mctx.fillStyle = '#334155';
           else if (v === 2 || v === 3) mctx.fillStyle = '#ef4444';
           else if (v === 4) mctx.fillStyle = exitUnlocked ? '#22c55e' : '#f59e0b';
           else mctx.fillStyle = '#0f172a';
-          mctx.fillRect(6 + x * cell, 20 + y * cell, cell - 1, cell - 1);
+          mctx.fillRect(ox + x * cell, oy + y * cell, cell - 0.5, cell - 0.5);
         }
       }
-      const rc = ROOM_CENTERS[roomId];
-      mctx.fillStyle = 'rgba(56,189,248,0.28)';
-      mctx.beginPath(); mctx.arc(6 + rc.x * cell, 20 + rc.y * cell, 12, 0, Math.PI * 2); mctx.fill();
+
+      // Рамки и названия 10 комнат
+      mctx.font = 'bold 8px system-ui, sans-serif';
+      mctx.textAlign = 'center';
+      for (const r of ROOMS) {
+        const rx = ox + r.x0 * cell;
+        const ry = oy + r.y0 * cell;
+        const rw = (r.x1 - r.x0 + 1) * cell;
+        const rh = (r.y1 - r.y0 + 1) * cell;
+        mctx.strokeStyle = r.id === roomId ? '#38bdf8' : 'rgba(148, 163, 184, 0.45)';
+        mctx.lineWidth = r.id === roomId ? 1.5 : 0.8;
+        mctx.strokeRect(rx, ry, rw, rh);
+        mctx.fillStyle = r.id === roomId ? '#e0f2fe' : 'rgba(226, 232, 240, 0.72)';
+        mctx.fillText(r.short, rx + rw / 2, ry + rh / 2 + 3);
+      }
 
       for (const it of items) {
         if (it.taken) continue;
         mctx.fillStyle = it.color;
-        mctx.fillRect(6 + it.x * cell - 2, 20 + it.y * cell - 2, 4, 4);
+        mctx.fillRect(ox + it.x * cell - 2, oy + it.y * cell - 2, 4, 4);
       }
 
       mctx.fillStyle = '#22c55e';
-      mctx.beginPath(); mctx.arc(6 + state.player.x * cell, 20 + state.player.y * cell, 3.8, 0, Math.PI * 2); mctx.fill();
+      mctx.beginPath(); mctx.arc(ox + state.player.x * cell, oy + state.player.y * cell, 3.6, 0, Math.PI * 2); mctx.fill();
 
       if (state.monster.active) {
         mctx.fillStyle = '#ef4444';
-        mctx.beginPath(); mctx.arc(6 + state.monster.x * cell, 20 + state.monster.y * cell, 3.8, 0, Math.PI * 2); mctx.fill();
+        mctx.beginPath(); mctx.arc(ox + state.monster.x * cell, oy + state.monster.y * cell, 3.6, 0, Math.PI * 2); mctx.fill();
       }
+
+      mctx.textAlign = 'left';
+      mctx.fillStyle = '#f8fafc';
+      mctx.font = '10px system-ui, sans-serif';
+      mctx.fillText(`Карта комнат: ${ROOMS[roomId].name}`, 8, 12);
     }
 
     let lastT = performance.now();
@@ -580,7 +617,7 @@
         document.getElementById('danger').style.opacity = String(danger * 0.85);
 
         const room = currentRoom();
-        document.getElementById('room-txt').textContent = `Комната: ${ROOM_NAMES[room.id]}`;
+        document.getElementById('room-txt').textContent = `Комната: ${room.name}`;
         document.getElementById('fuse-txt').textContent = `Предохранители: ${state.fuses} / ${state.fusesNeed}`;
         document.getElementById('key-txt').textContent = `Ключи: ${state.keys.size} / 2`;
         document.getElementById('exit-txt').textContent = exitUnlocked ? 'EXIT: открыт' : 'EXIT: закрыт';
