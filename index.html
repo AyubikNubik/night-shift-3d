@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#05070d" />
+  <link rel="manifest" href="manifest.json" />
   <title>Night Shift 3D</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -175,7 +176,6 @@
       { id: 5,  name: 'Шлюз EXIT',    short: 'EXIT', x0: 19, y0: 7,  x1: 21, y1: 9,  cx: 20.0, cy: 8.0,  tint: [90, 140, 110] }
     ];
 
-    // 8 = шкафчик для укрытия от монстра
     const BASE_MAP = [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,6,0,8,6,0,1,0,0,6,0,8,0,6,0,0,1,0,0,6,0,8,1],
@@ -751,7 +751,6 @@
           ctx.fillStyle = `rgb(${Math.min(255,(220*shade)|0)},${Math.min(255,(38*shade)|0)},${Math.min(255,(38*shade)|0)})`;
           ctx.fillRect(colX, topY + wallH * 0.42, colW, Math.max(4, wallH * 0.16));
         } else if (hit === 8) {
-          // Шкафчик для укрытия от монстра (тёмно-синий/стальной с полосой)
           ctx.fillStyle = `rgb(${Math.min(255,(30*shade)|0)},${Math.min(255,(64*shade)|0)},${Math.min(255,(115*shade)|0)})`;
           ctx.fillRect(colX, topY + wallH * 0.08, colW, wallH * 0.92);
           ctx.fillStyle = `rgb(${Math.min(255,(125*shade)|0)},${Math.min(255,(211*shade)|0)},${Math.min(255,(252*shade)|0)})`;
@@ -964,7 +963,6 @@
           const dx = p.x - m.x, dy = p.y - m.y;
           const dist = Math.hypot(dx, dy) || 1;
 
-          // В шкафу босс тебя не видит; в темноте с выключенным фонариком видит плохо и блуждает
           const seesPlayer = !state.hidden && (torchActive || dist < 2.2);
           let moveAngle;
           let mult;
