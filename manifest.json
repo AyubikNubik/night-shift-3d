@@ -1,0 +1,10 @@
+{
+  "name": "Night Shift 3D",
+  "short_name": "NightShift3D",
+  "start_url": "/night-shift-3d/?v=77",
+  "scope": "/night-shift-3d/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05070d",
+  "theme_color": "#05070d"
+}
