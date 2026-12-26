@@ -42,11 +42,12 @@
     .bottom-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
     #stick {
       width: 126px; height: 126px; border-radius: 50%; position: relative; pointer-events: auto;
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.5);
+      touch-action: none;
     }
     #knob {
       width: 50px; height: 50px; border-radius: 50%; position: absolute;
-      left: 38px; top: 38px; background: rgba(248, 250, 252, 0.95);
+      left: 38px; top: 38px; background: rgba(248, 250, 252, 0.95); pointer-events: none;
     }
     .controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: auto; }
     .btn {
@@ -158,7 +159,6 @@
       superhard: { name: 'Супер сложный', fuses: 7, monster: true,  fake: true,  speed: 2.9,  drain: 3.6,  catchDist: 0.90 }
     };
 
-    // 20 комнат (5 столбцов x 4 ряда)
     const ROOMS = [
       { id: 0,  name: 'КПП охраны',   short: 'КПП',  x0: 1,  y0: 1,  x1: 4,  y1: 3,  cx: 2.5,  cy: 2.0,  tint: [96, 125, 158] },
       { id: 1,  name: 'Коридор А',    short: 'КорА', x0: 5,  y0: 1,  x1: 8,  y1: 3,  cx: 6.5,  cy: 2.0,  tint: [108, 120, 140] },
@@ -185,7 +185,6 @@
       { id: 19, name: 'Шлюз Б',       short: 'Шлюз', x0: 17, y0: 13, x1: 21, y1: 15, cx: 19.0, cy: 14.0, tint: [96, 128, 136] }
     ];
 
-    // 1 стена, 2 Серверная (ключ), 3 Склад №2 (ключ), 4 EXIT, 5 дверь, 6 тумбочка, 7 Оружейная (ключ)
     const BASE_MAP = [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,6,0,1,1,6,0,0,1,6,1,0,1,6,0,0,1,6,0,1,0,0,1],
@@ -242,7 +241,7 @@
       torchOn: true,
       boostTimer: 0,
       stepAcc: 0,
-      player: { x: 2.2, y: 2.0, angle: 0 },
+      player: { x: 2.5, y: 2.0, angle: 0 },
       monster: { x: 14.5, y: 10.0, active: false },
       fakeBoss: { x: 10.5, y: 6.0, active: false, cooldown: 0, dirAngle: 0 }
     };
@@ -301,7 +300,7 @@
       state.torchOn = true;
       state.boostTimer = 0;
       state.stepAcc = 0;
-      state.player = { x: 2.2, y: 2.0, angle: 0 };
+      state.player = { x: 2.5, y: 2.0, angle: 0 };
       state.monster = { x: 14.5, y: 10.0, active: cfg.monster };
       state.fakeBoss = { x: 10.5, y: 6.0, active: cfg.fake, cooldown: 0, dirAngle: Math.random() * Math.PI * 2 };
 
@@ -330,7 +329,7 @@
       document.getElementById('menu').classList.remove('hidden');
     });
 
-    document.getElementById('torch-btn').addEventListener('click', () => {
+    function toggleTorch() {
       if (state.battery <= 0 && !state.torchOn) {
         toast('Батарея села! Ищи батарейки в тумбочках.');
         return;
@@ -338,7 +337,8 @@
       state.torchOn = !state.torchOn;
       snd(state.torchOn ? 640 : 320, 0.06, 'square', 0.04);
       document.getElementById('torch-btn').textContent = state.torchOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ';
-    });
+    }
+    document.getElementById('torch-btn').addEventListener('click', toggleTorch);
 
     function interact() {
       const p = state.player;
@@ -439,38 +439,114 @@
     }
     document.getElementById('act-btn').addEventListener('click', interact);
 
+    // Надёжный стик (pointer + touch)
     const stick = document.getElementById('stick');
     const knob = document.getElementById('knob');
-    let stickId = null;
+    let stickActive = false;
+    let stickPointerId = null;
+    let stickTouchId = null;
     const moveVec = { x: 0, y: 0 };
-    stick.addEventListener('pointerdown', (e) => { stickId = e.pointerId; stick.setPointerCapture(stickId); });
-    stick.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== stickId) return;
-      const r = stick.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width / 2);
-      const dy = e.clientY - (r.top + r.height / 2);
-      const maxR = r.width / 2 - 24;
-      const len = Math.hypot(dx, dy) || 1;
-      const c = Math.min(len, maxR);
-      knob.style.transform = `translate(${(dx / len) * c}px, ${(dy / len) * c}px)`;
-      moveVec.x = ((dx / len) * c) / maxR;
-      moveVec.y = ((dy / len) * c) / maxR;
-    });
-    const resetStick = () => { stickId = null; moveVec.x = 0; moveVec.y = 0; knob.style.transform = 'translate(0,0)'; };
-    stick.addEventListener('pointerup', resetStick);
-    stick.addEventListener('pointercancel', resetStick);
 
-    let lookId = null, lastX = 0;
-    canvas.addEventListener('pointerdown', (e) => { lookId = e.pointerId; lastX = e.clientX; });
+    function updateStickFromClient(clientX, clientY) {
+      const r = stick.getBoundingClientRect();
+      const dx = clientX - (r.left + r.width / 2);
+      const dy = clientY - (r.top + r.height / 2);
+      const maxR = r.width / 2 - 24;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) {
+        knob.style.transform = 'translate(0,0)';
+        moveVec.x = 0; moveVec.y = 0;
+        return;
+      }
+      const c = Math.min(len, maxR);
+      const nx = (dx / len) * c;
+      const ny = (dy / len) * c;
+      knob.style.transform = `translate(${nx}px, ${ny}px)`;
+      moveVec.x = nx / maxR;
+      moveVec.y = ny / maxR;
+    }
+
+    function resetStick() {
+      stickActive = false;
+      stickPointerId = null;
+      stickTouchId = null;
+      moveVec.x = 0;
+      moveVec.y = 0;
+      knob.style.transform = 'translate(0,0)';
+    }
+
+    stick.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      stickActive = true;
+      stickPointerId = e.pointerId;
+      try { stick.setPointerCapture(e.pointerId); } catch {}
+      updateStickFromClient(e.clientX, e.clientY);
+    });
+    stick.addEventListener('pointermove', (e) => {
+      if (!stickActive || e.pointerId !== stickPointerId) return;
+      e.stopPropagation();
+      updateStickFromClient(e.clientX, e.clientY);
+    });
+    stick.addEventListener('pointerup', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
+    stick.addEventListener('pointercancel', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
+    stick.addEventListener('lostpointercapture', resetStick);
+
+    stick.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      if (!t) return;
+      stickActive = true;
+      stickTouchId = t.identifier;
+      updateStickFromClient(t.clientX, t.clientY);
+    }, { passive: false });
+    stick.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickTouchId) {
+          updateStickFromClient(t.clientX, t.clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+    stick.addEventListener('touchend', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickTouchId) { resetStick(); break; }
+      }
+    }, { passive: false });
+    stick.addEventListener('touchcancel', resetStick, { passive: false });
+
+    // Поворот камеры по холсту
+    let lookActive = false, lookPointerId = null, lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      lookActive = true;
+      lookPointerId = e.pointerId;
+      lastX = e.clientX;
+    });
     canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== lookId) return;
+      if (!lookActive || e.pointerId !== lookPointerId) return;
       state.player.angle += (e.clientX - lastX) * 0.007;
       lastX = e.clientX;
     });
-    canvas.addEventListener('pointerup', () => { lookId = null; });
+    const resetLook = (e) => { if (!e || e.pointerId === lookPointerId) { lookActive = false; lookPointerId = null; } };
+    canvas.addEventListener('pointerup', resetLook);
+    canvas.addEventListener('pointercancel', resetLook);
+    addEventListener('blur', () => { resetStick(); resetLook(); });
+
+    // Клавиатура для теста
+    const keysDown = new Set();
+    addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keysDown.add(k);
+      if (!state.running) return;
+      if (k === 'e' || k === 'f') interact();
+      if (k === 'l') toggleTorch();
+    });
+    addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
 
     function isBlocked(x, y) {
-      const r = 0.25;
+      const r = 0.18;
       for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
         const c = map[Math.floor(py)]?.[Math.floor(px)];
         if (c === undefined || c === 1 || c === 2 || c === 3 || c === 5 || c === 6 || c === 7) return true;
@@ -684,10 +760,23 @@
         const p = state.player;
         if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
         const speed = state.boostTimer > 0 ? 3.2 : 2.2;
+
+        let ix = moveVec.x;
+        let iy = moveVec.y;
+        if (keysDown.has('w') || keysDown.has('arrowup')) iy -= 1;
+        if (keysDown.has('s') || keysDown.has('arrowdown')) iy += 1;
+        if (keysDown.has('a')) ix -= 1;
+        if (keysDown.has('d')) ix += 1;
+        if (keysDown.has('arrowleft')) p.angle -= 2.2 * dt;
+        if (keysDown.has('arrowright')) p.angle += 2.2 * dt;
+
+        const len = Math.hypot(ix, iy);
+        if (len > 1) { ix /= len; iy /= len; }
+
         const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
         const rx = -fy, ry = fx;
-        const vx = (fx * -moveVec.y + rx * moveVec.x) * speed * dt;
-        const vy = (fy * -moveVec.y + ry * moveVec.x) * speed * dt;
+        const vx = (fx * -iy + rx * ix) * speed * dt;
+        const vy = (fy * -iy + ry * ix) * speed * dt;
         if (!isBlocked(p.x + vx, p.y)) p.x += vx;
         if (!isBlocked(p.x, p.y + vy)) p.y += vy;
 
