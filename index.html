@@ -101,7 +101,7 @@
     <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
     <div class="briefing">
       <div class="briefing-title">Задача смены</div>
-      Вы — охранник, запертый в тёмном комплексе. Ищите в тумбочках ключи, батарейки и предохранители, выключайте фонарик для скрытности и прячьтесь в шкафчиках от босса. Остерегайтесь фейк-босса — он лишь сбивает с толску. Соберите нужное число предохранителей и бегите к <strong>EXIT</strong>.
+      Вы — охранник, запертый в тёмном комплексе. Ищите в тумбочках ключи, батарейки и предохранители, выключайте фонарик для скрытности и прячьтесь в шкафчиках от босса. Остерегайтесь фейк-босса — он лишь сбивает с толку. Соберите нужное число предохранителей и бегите к <strong>EXIT</strong>.
     </div>
     <p style="margin:0; max-width:440px; opacity:.86; font-size:14px;">
       Открытый план, жёлтые двери, тумбочки с лутом, шкафчики для укрытия от босса, скрытность в темноте и Fake boss.
@@ -840,11 +840,26 @@
 
     function drawMinimap(roomId) {
       mctx.clearRect(0, 0, mini.width, mini.height);
-      const cell = 11.2;
-      const ox = 6, oy = 18;
+      const cell = 16.5;
+      const viewTop = 18;
+      const viewH = mini.height - viewTop;
+      const cxScreen = mini.width / 2;
+      const cyScreen = viewTop + viewH / 2;
+
+      const worldToMapX = (wx) => cxScreen + (wx - state.player.x) * cell;
+      const worldToMapY = (wy) => cyScreen + (wy - state.player.y) * cell;
+
+      mctx.save();
+      mctx.beginPath();
+      mctx.rect(0, viewTop, mini.width, viewH);
+      mctx.clip();
 
       for (let y = 0; y < map.length; y++) {
         for (let x = 0; x < map[y].length; x++) {
+          const sx = worldToMapX(x);
+          const sy = worldToMapY(y);
+          if (sx + cell < 0 || sx > mini.width || sy + cell < viewTop || sy > mini.height) continue;
+
           const v = map[y][x];
           if (v === 1) mctx.fillStyle = '#334155';
           else if (v === 5) mctx.fillStyle = '#facc15';
@@ -856,51 +871,62 @@
           }
           else if (v === 4) mctx.fillStyle = exitUnlocked ? '#22c55e' : '#f59e0b';
           else mctx.fillStyle = '#0f172a';
-          mctx.fillRect(ox + x * cell, oy + y * cell, cell - 0.5, cell - 0.5);
+          mctx.fillRect(sx, sy, cell - 0.6, cell - 0.6);
         }
       }
 
       for (const b of batteries) {
         if (b.taken) continue;
         mctx.fillStyle = '#4ade80';
-        mctx.fillRect(ox + b.x * cell - 2, oy + b.y * cell - 2, 4, 4);
+        mctx.fillRect(worldToMapX(b.x) - 2.5, worldToMapY(b.y) - 2.5, 5, 5);
       }
       for (const f of floorFuses) {
         if (f.taken) continue;
         mctx.fillStyle = '#38bdf8';
-        mctx.fillRect(ox + f.x * cell - 2, oy + f.y * cell - 2, 4, 4);
+        mctx.fillRect(worldToMapX(f.x) - 2.5, worldToMapY(f.y) - 2.5, 5, 5);
       }
 
-      mctx.font = 'bold 7.5px system-ui, sans-serif';
+      mctx.font = 'bold 8.5px system-ui, sans-serif';
       mctx.textAlign = 'center';
       for (const r of ROOMS) {
-        const rx = ox + r.x0 * cell;
-        const ry = oy + r.y0 * cell;
+        const rx = worldToMapX(r.x0);
+        const ry = worldToMapY(r.y0);
         const rw = (r.x1 - r.x0 + 1) * cell;
         const rh = (r.y1 - r.y0 + 1) * cell;
         mctx.strokeStyle = r.id === roomId ? '#38bdf8' : 'rgba(148, 163, 184, 0.45)';
-        mctx.lineWidth = r.id === roomId ? 1.5 : 0.8;
+        mctx.lineWidth = r.id === roomId ? 1.6 : 0.9;
         mctx.strokeRect(rx, ry, rw, rh);
-        mctx.fillStyle = r.id === roomId ? '#e0f2fe' : 'rgba(226, 232, 240, 0.72)';
-        mctx.fillText(r.short, rx + rw / 2, ry + rh / 2 + 2.5);
+        mctx.fillStyle = r.id === roomId ? '#e0f2fe' : 'rgba(226, 232, 240, 0.78)';
+        mctx.fillText(r.short, rx + rw / 2, ry + rh / 2 + 3);
       }
-
-      mctx.fillStyle = state.hidden ? '#38bdf8' : '#22c55e';
-      mctx.beginPath(); mctx.arc(ox + state.player.x * cell, oy + state.player.y * cell, 3.4, 0, Math.PI * 2); mctx.fill();
 
       if (state.monster.active) {
         mctx.fillStyle = '#ef4444';
-        mctx.beginPath(); mctx.arc(ox + state.monster.x * cell, oy + state.monster.y * cell, 3.4, 0, Math.PI * 2); mctx.fill();
+        mctx.beginPath(); mctx.arc(worldToMapX(state.monster.x), worldToMapY(state.monster.y), 4.2, 0, Math.PI * 2); mctx.fill();
       }
       if (state.fakeBoss.active) {
         mctx.fillStyle = '#e879f9';
-        mctx.beginPath(); mctx.arc(ox + state.fakeBoss.x * cell, oy + state.fakeBoss.y * cell, 3.2, 0, Math.PI * 2); mctx.fill();
+        mctx.beginPath(); mctx.arc(worldToMapX(state.fakeBoss.x), worldToMapY(state.fakeBoss.y), 4.0, 0, Math.PI * 2); mctx.fill();
       }
+
+      // Направление взгляда игрока
+      const dirLen = 11;
+      mctx.strokeStyle = state.hidden ? '#7dd3fc' : '#86efac';
+      mctx.lineWidth = 2;
+      mctx.beginPath();
+      mctx.moveTo(cxScreen, cyScreen);
+      mctx.lineTo(cxScreen + Math.cos(state.player.angle) * dirLen, cyScreen + Math.sin(state.player.angle) * dirLen);
+      mctx.stroke();
+
+      mctx.fillStyle = state.hidden ? '#38bdf8' : '#22c55e';
+      mctx.beginPath(); mctx.arc(cxScreen, cyScreen, 4.4, 0, Math.PI * 2); mctx.fill();
+
+      mctx.restore();
 
       mctx.textAlign = 'left';
       mctx.fillStyle = '#f8fafc';
       mctx.font = '10px system-ui, sans-serif';
-      mctx.fillText(state.hidden ? `В шкафу (${ROOMS[roomId].name})` : `Открытый план: ${ROOMS[roomId].name}`, 8, 12);
+      mctx.fillText(state.hidden ? `В шкафу (${ROOMS[roomId].name})` : `Радар: ${ROOMS[roomId].name}`, 8, 12);
     }
 
     let lastT = performance.now();
