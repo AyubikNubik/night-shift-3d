@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#05070d" />
+  <title>Night Shift 3D</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #05070d; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    #danger {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
+      box-shadow: inset 0 0 110px 34px rgba(220, 38, 38, 0.85);
+    }
+    #fake-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0;
+      background: radial-gradient(circle, rgba(217,70,239,0.28) 0%, rgba(15,23,42,0.85) 100%);
+    }
+    #hud {
+      position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none;
+      flex-direction: column; justify-content: space-between; padding: 12px;
+    }
+    .top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .panel {
+      background: rgba(9, 13, 24, 0.9); border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.4;
+    }
+    .bar {
+      width: 152px; height: 8px; border-radius: 999px; margin-top: 4px;
+      background: rgba(148, 163, 184, 0.25); overflow: hidden;
+    }
+    .bar > i { display: block; height: 100%; width: 100%; background: #facc15; }
+    #minimap {
+      width: 268px; height: 158px; border-radius: 12px;
+      background: rgba(9, 13, 24, 0.94); border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .bottom-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    #stick {
+      width: 126px; height: 126px; border-radius: 50%; position: relative; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.5);
+      touch-action: none;
+    }
+    #knob {
+      width: 50px; height: 50px; border-radius: 50%; position: absolute;
+      left: 38px; top: 38px; background: rgba(248, 250, 252, 0.95); pointer-events: none;
+    }
+    .controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: auto; }
+    .btn {
+      padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc; font-weight: 700; font-size: 13px;
+    }
+    .btn.primary { background: #22c55e; color: #052e16; border: 0; font-size: 15px; padding: 12px 22px; }
+    .btn.active { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
+    #toast {
+      position: fixed; left: 50%; bottom: 156px; transform: translateX(-50%); z-index: 9;
+      background: rgba(2, 6, 23, 0.96); border: 1px solid rgba(250, 204, 21, 0.6);
+      color: #fef08a; padding: 8px 14px; border-radius: 10px; font-size: 13px;
+      opacity: 0; transition: opacity 0.2s; pointer-events: none; text-align: center; max-width: 92vw;
+    }
+    .overlay {
+      position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
+      background: #05070d;
+    }
+    .hidden { display: none !important; }
+    .diff-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 460px; }
+    #err {
+      position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 30;
+      background: rgba(127, 29, 29, 0.95); color: #fecaca; padding: 7px 10px;
+      border-radius: 8px; font-size: 12px; display: none; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="danger"></div>
+  <div id="fake-flash"></div>
+  <div id="toast"></div>
+  <div id="err"></div>
+
+  <div id="menu" class="overlay">
+    <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
+    <p style="margin:0; max-width:440px; opacity:.86; font-size:14px;">
+      Лабиринт из 20 комнат, жёлтые двери, коричневые тумбочки с лутом, 3 замка, босс и Fake boss.
+    </p>
+    <div class="diff-grid" id="diffs">
+      <button type="button" class="btn" data-d="practice">Практика (3, без босса)</button>
+      <button type="button" class="btn" data-d="easy">Лёгкий (3)</button>
+      <button type="button" class="btn active" data-d="normal">Нормальный (3)</button>
+      <button type="button" class="btn" data-d="hard">Сложный (5)</button>
+      <button type="button" class="btn" data-d="superhard">Супер сложный (7)</button>
+    </div>
+    <button type="button" class="btn primary" id="start-btn">Начать смену</button>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <h2 id="end-title" style="margin:0; font-size:26px;"></h2>
+    <p id="end-sub" style="margin:0; max-width:400px; opacity:.88;"></p>
+    <button type="button" class="btn primary" id="retry-btn">Играть снова</button>
+  </div>
+
+  <div id="hud">
+    <div class="top-row">
+      <div class="panel">
+        <div id="room-txt" style="font-weight:700;">Комната: КПП охраны</div>
+        <div id="fuse-txt">Предохранители: 0 / 3</div>
+        <div id="key-txt">Ключи: 0 / 3</div>
+        <div id="exit-txt">EXIT: закрыт</div>
+        <div>Фонарик: <span id="bat-txt">100%</span></div>
+        <div class="bar"><i id="bat-bar"></i></div>
+      </div>
+      <canvas id="minimap" width="268" height="158"></canvas>
+    </div>
+    <div class="bottom-row">
+      <div id="stick"><div id="knob"></div></div>
+      <div class="controls">
+        <button type="button" class="btn" id="torch-btn">Фонарик: ВКЛ</button>
+        <button type="button" class="btn" id="act-btn">Открыть / EXIT</button>
+        <button type="button" class="btn" id="menu-btn">Меню</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const errBox = document.getElementById('err');
+    window.addEventListener('error', (e) => {
+      errBox.style.display = 'block';
+      errBox.textContent = `Ошибка: ${e.message || 'скрипт'} (строка ${e.lineno || '?'})`;
+    });
+
+    let actx = null;
+    function snd(freq, dur, type = 'sine', vol = 0.05) {
+      try {
+        if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === 'suspended') actx.resume();
+        const o = actx.createOscillator();
+        const g = actx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, actx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+        o.connect(g);
+        g.connect(actx.destination);
+        o.start();
+        o.stop(actx.currentTime + dur);
+      } catch {}
+    }
+
+    const DIFFS = {
+      practice:  { name: 'Практика',      fuses: 3, monster: false, fake: false, speed: 0,    drain: 0.7,  catchDist: 0.75 },
+      easy:      { name: 'Лёгкий',        fuses: 3, monster: true,  fake: true,  speed: 1.35, drain: 1.4,  catchDist: 0.75 },
+      normal:    { name: 'Нормальный',    fuses: 3, monster: true,  fake: true,  speed: 1.85, drain: 2.0,  catchDist: 0.80 },
+      hard:      { name: 'Сложный',       fuses: 5, monster: true,  fake: true,  speed: 2.35, drain: 2.8,  catchDist: 0.85 },
+      superhard: { name: 'Супер сложный', fuses: 7, monster: true,  fake: true,  speed: 2.9,  drain: 3.6,  catchDist: 0.90 }
+    };
+
+    const ROOMS = [
+      { id: 0,  name: 'КПП охраны',   short: 'КПП',  x0: 1,  y0: 1,  x1: 4,  y1: 3,  cx: 2.5,  cy: 2.0,  tint: [96, 125, 158] },
+      { id: 1,  name: 'Коридор А',    short: 'КорА', x0: 5,  y0: 1,  x1: 8,  y1: 3,  cx: 6.5,  cy: 2.0,  tint: [108, 120, 140] },
+      { id: 2,  name: 'Щитовая',      short: 'Щит',  x0: 9,  y0: 1,  x1: 12, y1: 3,  cx: 10.5, cy: 2.0,  tint: [130, 124, 92] },
+      { id: 3,  name: 'Архив',        short: 'Арх',  x0: 13, y0: 1,  x1: 16, y1: 3,  cx: 14.5, cy: 2.0,  tint: [110, 102, 136] },
+      { id: 4,  name: 'Серверная',    short: 'Серв', x0: 17, y0: 1,  x1: 21, y1: 3,  cx: 19.0, cy: 2.0,  tint: [82, 126, 148] },
+
+      { id: 5,  name: 'Склад №1',     short: 'Скл1', x0: 1,  y0: 5,  x1: 4,  y1: 7,  cx: 2.5,  cy: 6.0,  tint: [120, 106, 94] },
+      { id: 6,  name: 'Генераторная', short: 'Ген',  x0: 5,  y0: 5,  x1: 8,  y1: 7,  cx: 6.5,  cy: 6.0,  tint: [134, 114, 78] },
+      { id: 7,  name: 'Лаборатория',  short: 'Лаб',  x0: 9,  y0: 5,  x1: 12, y1: 7,  cx: 10.5, cy: 6.0,  tint: [88, 128, 120] },
+      { id: 8,  name: 'Склад №2',     short: 'Скл2', x0: 13, y0: 5,  x1: 16, y1: 7,  cx: 14.5, cy: 6.0,  tint: [122, 96, 104] },
+      { id: 9,  name: 'Шлюз EXIT',    short: 'EXIT', x0: 17, y0: 5,  x1: 21, y1: 7,  cx: 19.0, cy: 6.0,  tint: [90, 140, 110] },
+
+      { id: 10, name: 'Бункер',       short: 'Бунк', x0: 1,  y0: 9,  x1: 4,  y1: 11, cx: 2.5,  cy: 10.0, tint: [98, 112, 128] },
+      { id: 11, name: 'Медблок',      short: 'Мед',  x0: 5,  y0: 9,  x1: 8,  y1: 11, cx: 6.5,  cy: 10.0, tint: [92, 134, 130] },
+      { id: 12, name: 'Вентшахта',    short: 'Вент', x0: 9,  y0: 9,  x1: 12, y1: 11, cx: 10.5, cy: 10.0, tint: [112, 118, 124] },
+      { id: 13, name: 'Турбинная',    short: 'Турб', x0: 13, y0: 9,  x1: 16, y1: 11, cx: 14.5, cy: 10.0, tint: [132, 108, 84] },
+      { id: 14, name: 'Связь',        short: 'Связь',x0: 17, y0: 9,  x1: 21, y1: 11, cx: 19.0, cy: 10.0, tint: [86, 118, 152] },
+
+      { id: 15, name: 'Казармы',      short: 'Каз',  x0: 1,  y0: 13, x1: 4,  y1: 15, cx: 2.5,  cy: 14.0, tint: [114, 108, 126] },
+      { id: 16, name: 'Оружейная',    short: 'Оруж', x0: 5,  y0: 13, x1: 8,  y1: 15, cx: 6.5,  cy: 14.0, tint: [136, 92, 96] },
+      { id: 17, name: 'Реакторная',   short: 'Реак', x0: 9,  y0: 13, x1: 12, y1: 15, cx: 10.5, cy: 14.0, tint: [94, 138, 108] },
+      { id: 18, name: 'Архив №2',     short: 'Арх2', x0: 13, y0: 13, x1: 16, y1: 15, cx: 14.5, cy: 14.0, tint: [118, 112, 96] },
+      { id: 19, name: 'Шлюз Б',       short: 'Шлюз', x0: 17, y0: 13, x1: 21, y1: 15, cx: 19.0, cy: 14.0, tint: [96, 128, 136] }
+    ];
+
+    const BASE_MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,6,0,1,1,6,0,0,1,6,1,0,1,6,0,0,1,6,0,1,0,0,1],
+      [1,0,0,0,5,0,1,0,5,0,0,0,5,0,1,0,2,0,0,0,0,0,1],
+      [1,0,1,6,1,0,0,6,1,0,1,6,1,0,0,6,1,0,1,6,0,0,1],
+      [1,1,5,1,1,1,5,1,1,1,5,1,1,1,5,1,1,1,1,5,1,1,1],
+      [1,6,0,0,1,6,1,0,1,6,0,0,1,6,1,0,3,6,0,0,0,4,1],
+      [1,0,1,0,5,0,0,0,5,0,1,0,5,0,0,0,1,0,1,0,0,4,1],
+      [1,0,0,6,1,0,0,6,1,0,0,6,1,0,0,6,1,0,0,6,0,4,1],
+      [1,1,5,1,1,1,5,1,1,1,5,1,1,1,5,1,1,1,1,5,1,1,1],
+      [1,6,0,1,1,6,0,0,1,6,1,0,1,6,0,0,1,6,0,1,0,0,1],
+      [1,0,0,0,5,0,1,0,5,0,0,0,5,0,1,0,5,0,0,0,0,0,1],
+      [1,0,1,6,1,0,0,6,1,0,1,6,1,0,0,6,1,0,1,6,0,0,1],
+      [1,1,5,1,1,1,5,1,1,1,5,1,1,1,5,1,1,1,1,5,1,1,1],
+      [1,6,0,0,1,6,0,0,1,6,0,0,1,6,0,0,1,6,0,0,0,0,1],
+      [1,0,1,0,7,0,1,0,5,0,1,0,5,0,1,0,5,0,1,0,0,0,1],
+      [1,0,0,6,1,0,0,6,1,0,0,6,1,0,0,6,1,0,0,6,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    let selectedDiff = 'normal';
+    document.querySelectorAll('#diffs .btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#diffs .btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedDiff = btn.dataset.d;
+        snd(520, 0.05, 'triangle', 0.03);
+      });
+    });
+
+    const canvas = document.getElementById('view');
+    const ctx = canvas.getContext('2d');
+    const mini = document.getElementById('minimap');
+    const mctx = mini.getContext('2d');
+
+    function resize() {
+      canvas.width = Math.max(320, innerWidth);
+      canvas.height = Math.max(240, innerHeight);
+    }
+    resize();
+    addEventListener('resize', resize);
+
+    let map = BASE_MAP.map((r) => r.slice());
+    let cabinets = new Map();
+    let exitUnlocked = false;
+    let fakeFlash = 0;
+
+    const state = {
+      running: false,
+      fuses: 0,
+      fusesNeed: 3,
+      keys: new Set(),
+      battery: 100,
+      torchOn: true,
+      boostTimer: 0,
+      stepAcc: 0,
+      player: { x: 2.5, y: 2.0, angle: 0 },
+      monster: { x: 14.5, y: 10.0, active: false },
+      fakeBoss: { x: 10.5, y: 6.0, active: false, cooldown: 0, dirAngle: 0 }
+    };
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function setupWorld(fusesNeed) {
+      map = BASE_MAP.map((r) => r.slice());
+      cabinets = new Map();
+
+      const cabCoords = [];
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          if (map[y][x] === 6) {
+            const key = `${x},${y}`;
+            cabCoords.push(key);
+            cabinets.set(key, { loot: 'empty', opened: false });
+          }
+        }
+      }
+
+      shuffle(cabCoords);
+      const pool = ['key_server', 'key_storage', 'key_armory', 'bat', 'bat', 'bat', 'bat', 'boost', 'boost'];
+      for (let i = 0; i < fusesNeed; i++) pool.push('fuse');
+
+      for (let i = 0; i < pool.length && i < cabCoords.length; i++) {
+        cabinets.get(cabCoords[i]).loot = pool[i];
+      }
+    }
+
+    function startGame() {
+      const cfg = DIFFS[selectedDiff];
+      setupWorld(cfg.fuses);
+      exitUnlocked = false;
+      fakeFlash = 0;
+      state.running = true;
+      state.fuses = 0;
+      state.fusesNeed = cfg.fuses;
+      state.keys.clear();
+      state.battery = 100;
+      state.torchOn = true;
+      state.boostTimer = 0;
+      state.stepAcc = 0;
+      state.player = { x: 2.5, y: 2.0, angle: 0 };
+      state.monster = { x: 14.5, y: 10.0, active: cfg.monster };
+      state.fakeBoss = { x: 10.5, y: 6.0, active: cfg.fake, cooldown: 0, dirAngle: Math.random() * Math.PI * 2 };
+
+      document.getElementById('menu').classList.add('hidden');
+      document.getElementById('end').classList.add('hidden');
+      document.getElementById('hud').style.display = 'flex';
+      document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
+      snd(240, 0.16, 'triangle', 0.06);
+      toast(`${cfg.name}: жёлтые двери, коричневые тумбочки. Ищи ключи и предохранители.`);
+    }
+
+    function endGame(win, reason) {
+      state.running = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('end-title').textContent = win ? 'Побег успешен!' : 'Смена прервана';
+      document.getElementById('end-sub').textContent = reason;
+      document.getElementById('end').classList.remove('hidden');
+      snd(win ? 540 : 120, 0.35, win ? 'triangle' : 'sawtooth', 0.07);
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('retry-btn').addEventListener('click', startGame);
+    document.getElementById('menu-btn').addEventListener('click', () => {
+      state.running = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('menu').classList.remove('hidden');
+    });
+
+    function toggleTorch() {
+      if (state.battery <= 0 && !state.torchOn) {
+        toast('Батарея села! Ищи батарейки в тумбочках.');
+        return;
+      }
+      state.torchOn = !state.torchOn;
+      snd(state.torchOn ? 640 : 320, 0.06, 'square', 0.04);
+      document.getElementById('torch-btn').textContent = state.torchOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ';
+    }
+    document.getElementById('torch-btn').addEventListener('click', toggleTorch);
+
+    function interact() {
+      const p = state.player;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = Math.floor(p.x) + dx;
+          const ty = Math.floor(p.y) + dy;
+          const cell = map[ty]?.[tx];
+          if (cell === 6) {
+            const cab = cabinets.get(`${tx},${ty}`);
+            if (!cab) return;
+            if (cab.opened) {
+              toast('Тумбочка уже обыскана.');
+              return;
+            }
+            cab.opened = true;
+            if (cab.loot === 'key_server') {
+              state.keys.add('server');
+              snd(620, 0.14, 'triangle', 0.06);
+              toast('В тумбочке: Ключ от Серверной!');
+            } else if (cab.loot === 'key_storage') {
+              state.keys.add('storage');
+              snd(620, 0.14, 'triangle', 0.06);
+              toast('В тумбочке: Ключ от Склада №2!');
+            } else if (cab.loot === 'key_armory') {
+              state.keys.add('armory');
+              snd(620, 0.14, 'triangle', 0.06);
+              toast('В тумбочке: Ключ от Оружейной!');
+            } else if (cab.loot === 'fuse') {
+              state.fuses++;
+              snd(580, 0.14, 'triangle', 0.06);
+              toast(`В тумбочке: Предохранитель (${state.fuses}/${state.fusesNeed})!`);
+              if (state.fuses >= state.fusesNeed && !exitUnlocked) {
+                exitUnlocked = true;
+                toast('Все предохранители собраны! Беги к EXIT.');
+              }
+            } else if (cab.loot === 'bat') {
+              state.battery = Math.min(100, state.battery + 45);
+              snd(700, 0.12, 'sine', 0.05);
+              toast('В тумбочке: Батарейка (+45% фонарика)!');
+            } else if (cab.loot === 'boost') {
+              state.boostTimer = 5.0;
+              snd(820, 0.14, 'triangle', 0.05);
+              toast('В тумбочке: Адреналин (ускорение на 5 сек)!');
+            } else {
+              snd(200, 0.09, 'sine', 0.04);
+              toast('В тумбочке пусто.');
+            }
+            return;
+          }
+          if (cell === 5) {
+            map[ty][tx] = 0;
+            snd(380, 0.12, 'triangle', 0.05);
+            toast('Дверь открыта.');
+            return;
+          }
+          if (cell === 2) {
+            if (state.keys.has('server')) {
+              map[ty][tx] = 0;
+              snd(460, 0.18, 'triangle', 0.06);
+              toast('Дверь в Серверную открыта!');
+            } else {
+              toast('Нужен ключ от Серверной (1/3 замков).');
+            }
+            return;
+          }
+          if (cell === 3) {
+            if (state.keys.has('storage')) {
+              map[ty][tx] = 0;
+              snd(460, 0.18, 'triangle', 0.06);
+              toast('Дверь в Склад №2 открыта!');
+            } else {
+              toast('Нужен ключ от Склада №2 (2/3 замков).');
+            }
+            return;
+          }
+          if (cell === 7) {
+            if (state.keys.has('armory')) {
+              map[ty][tx] = 0;
+              snd(460, 0.18, 'triangle', 0.06);
+              toast('Дверь в Оружейную открыта!');
+            } else {
+              toast('Нужен ключ от Оружейной (3/3 замков).');
+            }
+            return;
+          }
+          if (cell === 4) {
+            if (state.fuses >= state.fusesNeed) {
+              endGame(true, `Собрано ${state.fusesNeed}/${state.fusesNeed} предохранителей. Ты сбежал!`);
+            } else {
+              toast(`EXIT закрыт: предохранителей ${state.fuses}/${state.fusesNeed}.`);
+            }
+            return;
+          }
+        }
+      }
+      toast('Подойди ближе к тумбочке, двери или EXIT.');
+    }
+    document.getElementById('act-btn').addEventListener('click', interact);
+
+    const stick = document.getElementById('stick');
+    const knob = document.getElementById('knob');
+    let stickActive = false;
+    let stickPointerId = null;
+    let stickTouchId = null;
+    const moveVec = { x: 0, y: 0 };
+
+    function updateStickFromClient(clientX, clientY) {
+      const r = stick.getBoundingClientRect();
+      const dx = clientX - (r.left + r.width / 2);
+      const dy = clientY - (r.top + r.height / 2);
+      const maxR = r.width / 2 - 24;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) {
+        knob.style.transform = 'translate(0,0)';
+        moveVec.x = 0; moveVec.y = 0;
+        return;
+      }
+      const c = Math.min(len, maxR);
+      const nx = (dx / len) * c;
+      const ny = (dy / len) * c;
+      knob.style.transform = `translate(${nx}px, ${ny}px)`;
+      moveVec.x = nx / maxR;
+      moveVec.y = ny / maxR;
+    }
+
+    function resetStick() {
+      stickActive = false;
+      stickPointerId = null;
+      stickTouchId = null;
+      moveVec.x = 0;
+      moveVec.y = 0;
+      knob.style.transform = 'translate(0,0)';
+    }
+
+    stick.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      stickActive = true;
+      stickPointerId = e.pointerId;
+      try { stick.setPointerCapture(e.pointerId); } catch {}
+      updateStickFromClient(e.clientX, e.clientY);
+    });
+    stick.addEventListener('pointermove', (e) => {
+      if (!stickActive || e.pointerId !== stickPointerId) return;
+      e.stopPropagation();
+      updateStickFromClient(e.clientX, e.clientY);
+    });
+    stick.addEventListener('pointerup', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
+    stick.addEventListener('pointercancel', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
+    stick.addEventListener('lostpointercapture', resetStick);
+
+    stick.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      if (!t) return;
+      stickActive = true;
+      stickTouchId = t.identifier;
+      updateStickFromClient(t.clientX, t.clientY);
+    }, { passive: false });
+    stick.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickTouchId) {
+          updateStickFromClient(t.clientX, t.clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+    stick.addEventListener('touchend', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickTouchId) { resetStick(); break; }
+      }
+    }, { passive: false });
+    stick.addEventListener('touchcancel', resetStick, { passive: false });
+
+    let lookActive = false, lookPointerId = null, lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      lookActive = true;
+      lookPointerId = e.pointerId;
+      lastX = e.clientX;
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!lookActive || e.pointerId !== lookPointerId) return;
+      state.player.angle += (e.clientX - lastX) * 0.007;
+      lastX = e.clientX;
+    });
+    const resetLook = (e) => { if (!e || e.pointerId === lookPointerId) { lookActive = false; lookPointerId = null; } };
+    canvas.addEventListener('pointerup', resetLook);
+    canvas.addEventListener('pointercancel', resetLook);
+    addEventListener('blur', () => { resetStick(); resetLook(); });
+
+    const keysDown = new Set();
+    addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keysDown.add(k);
+      if (!state.running) return;
+      if (k === 'e' || k === 'f') interact();
+      if (k === 'l') toggleTorch();
+    });
+    addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
+
+    function isBlocked(x, y) {
+      const r = 0.18;
+      for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
+        const c = map[Math.floor(py)]?.[Math.floor(px)];
+        if (c === undefined || c === 1 || c === 2 || c === 3 || c === 5 || c === 6 || c === 7) return true;
+      }
+      return false;
+    }
+
+    function currentRoom() {
+      const x = state.player.x, y = state.player.y;
+      for (const r of ROOMS) {
+        if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r;
+      }
+      let best = ROOMS[0], bestD = Infinity;
+      for (const r of ROOMS) {
+        const d = Math.hypot(r.cx - x, r.cy - y);
+        if (d < bestD) { bestD = d; best = r; }
+      }
+      return best;
+    }
+
+    function render3D() {
+      const w = canvas.width, h = canvas.height;
+      const torchActive = state.torchOn && state.battery > 0;
+      const batRatio = state.battery / 100;
+      const room = currentRoom();
+
+      const ceil = ctx.createLinearGradient(0, 0, 0, h / 2);
+      ceil.addColorStop(0, torchActive ? '#0c1526' : '#0f192c');
+      ceil.addColorStop(1, torchActive ? '#263449' : '#1f2c42');
+      ctx.fillStyle = ceil;
+      ctx.fillRect(0, 0, w, h / 2);
+
+      const floor = ctx.createLinearGradient(0, h / 2, 0, h);
+      floor.addColorStop(0, torchActive ? '#263449' : '#1f2c42');
+      floor.addColorStop(1, torchActive ? '#070b14' : '#0b111d');
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, h / 2, w, h / 2);
+
+      const rays = Math.min(220, Math.floor(w / 3));
+      const fov = Math.PI / 2.75;
+      const p = state.player;
+      const zBuf = new Float32Array(rays);
+      const reach = torchActive ? (7.5 + batRatio * 11.5) : 4.2;
+
+      for (let i = 0; i < rays; i++) {
+        const norm = (i / rays) - 0.5;
+        const rayAngle = p.angle + norm * fov;
+        const cos = Math.cos(rayAngle), sin = Math.sin(rayAngle);
+        let dist = 0, hit = 1, hitX = 0, hitY = 0;
+        while (dist < 18) {
+          dist += 0.05;
+          hitX = p.x + cos * dist;
+          hitY = p.y + sin * dist;
+          const cell = map[Math.floor(hitY)]?.[Math.floor(hitX)];
+          if (cell && cell !== 0) { hit = cell; break; }
+        }
+        const corr = Math.max(0.18, dist * Math.cos(rayAngle - p.angle));
+        zBuf[i] = corr;
+        const wallH = Math.min(h * 1.35, h / corr);
+        const topY = (h - wallH) / 2;
+        const colW = Math.ceil(w / rays) + 1;
+        const colX = (i / rays) * w;
+
+        const centerBoost = torchActive ? Math.max(0, 1 - Math.abs(norm) * 2.6) * 0.4 : 0.08;
+        const minShade = torchActive ? 0.35 : 0.43;
+        const shade = Math.max(minShade, Math.min(1.2, (1 - corr / reach) + centerBoost));
+
+        const frac = (hitX - Math.floor(hitX)) + (hitY - Math.floor(hitY));
+        const isEdge = (frac % 1) < 0.08 || (frac % 1) > 0.92;
+
+        if (hit === 5) {
+          ctx.fillStyle = `rgb(${Math.min(255,(250*shade)|0)},${Math.min(255,(204*shade)|0)},${Math.min(255,(21*shade)|0)})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+        } else if (hit === 2 || hit === 3 || hit === 7) {
+          ctx.fillStyle = `rgb(${Math.min(255,(245*shade)|0)},${Math.min(255,(195*shade)|0)},${Math.min(255,(20*shade)|0)})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+          ctx.fillStyle = `rgb(${Math.min(255,(220*shade)|0)},${Math.min(255,(38*shade)|0)},${Math.min(255,(38*shade)|0)})`;
+          ctx.fillRect(colX, topY + wallH * 0.42, colW, Math.max(4, wallH * 0.16));
+        } else if (hit === 6) {
+          const cab = cabinets.get(`${Math.floor(hitX)},${Math.floor(hitY)}`);
+          const opened = cab?.opened;
+          const baseBr = opened ? [92, 58, 33] : [146, 64, 14];
+          ctx.fillStyle = `rgb(${Math.min(255,(baseBr[0]*shade)|0)},${Math.min(255,(baseBr[1]*shade)|0)},${Math.min(255,(baseBr[2]*shade)|0)})`;
+          const cabH = wallH * 0.65;
+          const cabTop = topY + wallH - cabH;
+          ctx.fillRect(colX, cabTop, colW, cabH);
+          ctx.fillStyle = `rgb(${Math.min(255,(217*shade)|0)},${Math.min(255,(119*shade)|0)},${Math.min(255,(6*shade)|0)})`;
+          ctx.fillRect(colX, cabTop + cabH * 0.36, colW, Math.max(2, cabH * 0.08));
+        } else if (hit === 4) {
+          const c = exitUnlocked ? [34, 197, 94] : [245, 158, 11];
+          ctx.fillStyle = `rgb(${(c[0]*shade)|0},${(c[1]*shade)|0},${(c[2]*shade)|0})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+          ctx.fillStyle = 'rgba(15,23,42,0.55)';
+          ctx.fillRect(colX, topY + wallH * 0.18, colW, wallH * 0.64);
+        } else {
+          const base = room.tint;
+          const edgeMul = isEdge ? 0.62 : 1;
+          ctx.fillStyle = `rgb(${Math.min(255, base[0]*shade*edgeMul|0)},${Math.min(255, base[1]*shade*edgeMul|0)},${Math.min(255, base[2]*shade*edgeMul|0)})`;
+          ctx.fillRect(colX, topY, colW, wallH);
+        }
+      }
+
+      const sprites = [];
+      if (state.monster.active) {
+        sprites.push({ x: state.monster.x, y: state.monster.y, color: '#ef4444', scale: 0.94 });
+      }
+      if (state.fakeBoss.active) {
+        sprites.push({ x: state.fakeBoss.x, y: state.fakeBoss.y, color: '#e879f9', scale: 0.90 });
+      }
+      sprites.sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y));
+
+      for (const sp of sprites) {
+        const dx = sp.x - p.x, dy = sp.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        let rel = Math.atan2(dy, dx) - p.angle;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+        if (Math.abs(rel) > fov * 0.65 || dist < 0.25) continue;
+
+        const sx = (0.5 + rel / fov) * w;
+        const size = (h / dist) * sp.scale;
+        const colIdx = Math.max(0, Math.min(rays - 1, (sx / w) * rays | 0));
+        if (zBuf[colIdx] < dist) continue;
+
+        ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.15 - dist / (reach + 4)));
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(sx - size * 0.35, h / 2 - size / 2, size * 0.7, size);
+        ctx.globalAlpha = 1;
+      }
+
+      const beamR = torchActive ? w * (0.36 + batRatio * 0.28) : w * 0.28;
+      const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.04, w / 2, h / 2, beamR);
+      if (torchActive) {
+        grad.addColorStop(0, 'rgba(254, 249, 195, 0.16)');
+        grad.addColorStop(0.55, 'rgba(2, 6, 23, 0.08)');
+        grad.addColorStop(1, 'rgba(2, 6, 23, 0.54)');
+      } else {
+        grad.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+        grad.addColorStop(1, 'rgba(2, 6, 23, 0.74)');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function drawMinimap(roomId) {
+      mctx.clearRect(0, 0, mini.width, mini.height);
+      const cell = 11.2;
+      const ox = 6, oy = 18;
+
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          const v = map[y][x];
+          if (v === 1) mctx.fillStyle = '#334155';
+          else if (v === 5) mctx.fillStyle = '#facc15';
+          else if (v === 2 || v === 3 || v === 7) mctx.fillStyle = '#ef4444';
+          else if (v === 6) {
+            const cab = cabinets.get(`${x},${y}`);
+            mctx.fillStyle = cab?.opened ? '#5c3a21' : '#92400e';
+          }
+          else if (v === 4) mctx.fillStyle = exitUnlocked ? '#22c55e' : '#f59e0b';
+          else mctx.fillStyle = '#0f172a';
+          mctx.fillRect(ox + x * cell, oy + y * cell, cell - 0.5, cell - 0.5);
+        }
+      }
+
+      mctx.font = 'bold 7.5px system-ui, sans-serif';
+      mctx.textAlign = 'center';
+      for (const r of ROOMS) {
+        const rx = ox + r.x0 * cell;
+        const ry = oy + r.y0 * cell;
+        const rw = (r.x1 - r.x0 + 1) * cell;
+        const rh = (r.y1 - r.y0 + 1) * cell;
+        mctx.strokeStyle = r.id === roomId ? '#38bdf8' : 'rgba(148, 163, 184, 0.45)';
+        mctx.lineWidth = r.id === roomId ? 1.5 : 0.8;
+        mctx.strokeRect(rx, ry, rw, rh);
+        mctx.fillStyle = r.id === roomId ? '#e0f2fe' : 'rgba(226, 232, 240, 0.72)';
+        mctx.fillText(r.short, rx + rw / 2, ry + rh / 2 + 2.5);
+      }
+
+      mctx.fillStyle = '#22c55e';
+      mctx.beginPath(); mctx.arc(ox + state.player.x * cell, oy + state.player.y * cell, 3.4, 0, Math.PI * 2); mctx.fill();
+
+      if (state.monster.active) {
+        mctx.fillStyle = '#ef4444';
+        mctx.beginPath(); mctx.arc(ox + state.monster.x * cell, oy + state.monster.y * cell, 3.4, 0, Math.PI * 2); mctx.fill();
+      }
+      if (state.fakeBoss.active) {
+        mctx.fillStyle = '#e879f9';
+        mctx.beginPath(); mctx.arc(ox + state.fakeBoss.x * cell, oy + state.fakeBoss.y * cell, 3.2, 0, Math.PI * 2); mctx.fill();
+      }
+
+      mctx.textAlign = 'left';
+      mctx.fillStyle = '#f8fafc';
+      mctx.font = '10px system-ui, sans-serif';
+      mctx.fillText(`20 комнат: ${ROOMS[roomId].name}`, 8, 12);
+    }
+
+    let lastT = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+
+      if (state.running) {
+        const cfg = DIFFS[selectedDiff];
+        const p = state.player;
+        if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+        const speed = state.boostTimer > 0 ? 3.2 : 2.2;
+
+        let ix = moveVec.x;
+        let iy = moveVec.y;
+        if (keysDown.has('w') || keysDown.has('arrowup')) iy -= 1;
+        if (keysDown.has('s') || keysDown.has('arrowdown')) iy += 1;
+        if (keysDown.has('a')) ix -= 1;
+        if (keysDown.has('d')) ix += 1;
+        if (keysDown.has('arrowleft')) p.angle -= 2.2 * dt;
+        if (keysDown.has('arrowright')) p.angle += 2.2 * dt;
+
+        const len = Math.hypot(ix, iy);
+        if (len > 1) { ix /= len; iy /= len; }
+
+        const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
+        const rx = -fy, ry = fx;
+        const vx = (fx * -iy + rx * ix) * speed * dt;
+        const vy = (fy * -iy + ry * ix) * speed * dt;
+        if (!isBlocked(p.x + vx, p.y)) p.x += vx;
+        if (!isBlocked(p.x, p.y + vy)) p.y += vy;
+
+        const moved = Math.hypot(vx, vy);
+        if (moved > 0.005) {
+          state.stepAcc += moved;
+          if (state.stepAcc > 1.35) { state.stepAcc = 0; snd(95, 0.04, 'sine', 0.025); }
+        }
+
+        if (state.torchOn && state.battery > 0) {
+          state.battery = Math.max(0, state.battery - dt * cfg.drain);
+          if (state.battery === 0) {
+            state.torchOn = false;
+            document.getElementById('torch-btn').textContent = 'Фонарик: ВЫКЛ';
+            toast('Батарея фонарика села!');
+          }
+        }
+
+        let danger = 0;
+        if (state.monster.active) {
+          const m = state.monster;
+          const dx = p.x - m.x, dy = p.y - m.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const mult = (state.torchOn && state.battery > 0) ? 1.15 : 0.72;
+          const step = cfg.speed * mult * dt;
+          const nx = m.x + (dx / dist) * step;
+          const ny = m.y + (dy / dist) * step;
+          if (!isBlocked(nx, m.y)) m.x = nx;
+          if (!isBlocked(m.x, ny)) m.y = ny;
+          danger = Math.max(0, Math.min(1, 1 - dist / 8));
+          if (dist < cfg.catchDist) endGame(false, 'Босс настиг тебя.');
+        }
+
+        const fb = state.fakeBoss;
+        if (cfg.fake) {
+          if (!fb.active) {
+            fb.cooldown -= dt;
+            if (fb.cooldown <= 0) {
+              fb.active = true;
+              const r = ROOMS[1 + Math.floor(Math.random() * (ROOMS.length - 1))];
+              fb.x = r.cx;
+              fb.y = r.cy;
+              fb.dirAngle = Math.random() * Math.PI * 2;
+            }
+          } else {
+            const dx = p.x - fb.x, dy = p.y - fb.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const targetAngle = dist < 6.5 ? Math.atan2(dy, dx) : fb.dirAngle;
+            const fStep = (cfg.speed * 1.05) * dt;
+            const nx = fb.x + Math.cos(targetAngle) * fStep;
+            const ny = fb.y + Math.sin(targetAngle) * fStep;
+            if (!isBlocked(nx, fb.y)) fb.x = nx;
+            else fb.dirAngle += 1.6;
+            if (!isBlocked(fb.x, ny)) fb.y = ny;
+            else fb.dirAngle += 1.6;
+
+            if (dist < 1.35) {
+              fb.active = false;
+              fb.cooldown = 16 + Math.random() * 10;
+              fakeFlash = 1;
+              snd(190, 0.22, 'sawtooth', 0.06);
+              toast('Это был Fake boss! Он растворился.');
+            }
+          }
+        }
+
+        fakeFlash = Math.max(0, fakeFlash - dt * 2.4);
+        document.getElementById('fake-flash').style.opacity = String(fakeFlash);
+        document.getElementById('danger').style.opacity = String(danger * 0.85);
+
+        const room = currentRoom();
+        document.getElementById('room-txt').textContent = `Комната: ${room.name}`;
+        document.getElementById('fuse-txt').textContent = `Предохранители: ${state.fuses} / ${state.fusesNeed}`;
+        document.getElementById('key-txt').textContent = `Ключи: ${state.keys.size} / 3`;
+        document.getElementById('exit-txt').textContent = exitUnlocked ? 'EXIT: открыт' : 'EXIT: закрыт';
+        document.getElementById('bat-txt').textContent = `${Math.round(state.battery)}%`;
+        document.getElementById('bat-bar').style.width = `${state.battery}%`;
+        drawMinimap(room.id);
+      }
+
+      render3D();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
