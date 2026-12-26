@@ -86,7 +86,7 @@
   <div id="menu" class="overlay">
     <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
     <p style="margin:0; max-width:440px; opacity:.86; font-size:14px;">
-      Открытый план без тупиков: комнаты в углах и центре, жёлтые двери, коричневые тумбочки, батарейки, босс и Fake boss.
+      Открытый план без тупиков: жёлтые двери, коричневые тумбочки, предохранители, батарейки, босс и Fake boss.
     </p>
     <div class="diff-grid" id="diffs">
       <button type="button" class="btn" data-d="practice">Практика (3, без босса)</button>
@@ -168,11 +168,12 @@
       { id: 5,  name: 'Шлюз EXIT',    short: 'EXIT', x0: 19, y0: 7,  x1: 21, y1: 9,  cx: 20.0, cy: 8.0,  tint: [90, 140, 110] }
     ];
 
+    // 11 тумбочек (6), чтобы поместились все предохранители + ключи + батарейки
     const BASE_MAP = [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-      [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,6,0,0,1],
-      [1,0,6,0,0,0,5,0,0,1,0,0,0,1,0,0,2,0,0,0,0,0,1],
-      [1,0,0,0,0,0,1,0,0,0,0,6,0,0,0,0,1,0,0,0,0,0,1],
+      [1,6,0,0,6,0,1,0,0,6,0,0,0,6,0,0,1,0,0,6,0,0,1],
+      [1,0,0,0,0,0,5,0,0,1,0,0,0,1,0,0,2,0,0,0,0,0,1],
+      [1,0,0,0,0,0,1,0,0,0,0,6,0,0,0,0,1,0,0,0,0,6,1],
       [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
       [1,1,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,5,1,1,1],
       [1,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
@@ -213,6 +214,7 @@
     let map = BASE_MAP.map((r) => r.slice());
     let cabinets = new Map();
     let batteries = [];
+    let floorFuses = [];
     let exitUnlocked = false;
     let fakeFlash = 0;
 
@@ -260,6 +262,7 @@
       map = BASE_MAP.map((r) => r.slice());
       cabinets = new Map();
       batteries = [];
+      floorFuses = [];
 
       const cabCoords = [];
       for (let y = 0; y < map.length; y++) {
@@ -273,10 +276,20 @@
       }
 
       shuffle(cabCoords);
-      const pool = ['key_server', 'key_storage', 'key_armory', 'bat', 'bat', 'bat', 'bat', 'boost', 'boost'];
+      // Сначала гарантированно кладём предохранители и 3 ключа, потом батарейки и ускорения
+      const pool = [];
       for (let i = 0; i < fusesNeed; i++) pool.push('fuse');
+      pool.push('key_server', 'key_storage', 'key_armory', 'bat', 'bat', 'boost');
+
       for (let i = 0; i < pool.length && i < cabCoords.length; i++) {
         cabinets.get(cabCoords[i]).loot = pool[i];
+      }
+
+      // Если предохранителей больше чем вместили тумбочки, докидываем на пол
+      const extraFuses = Math.max(0, fusesNeed - cabCoords.length);
+      const fuseSpots = [[11.0, 6.0], [18.5, 2.5], [3.5, 14.0], [19.5, 14.0]];
+      for (let i = 0; i < extraFuses && i < fuseSpots.length; i++) {
+        floorFuses.push({ x: fuseSpots[i][0], y: fuseSpots[i][1], taken: false });
       }
 
       const batSpots = [
@@ -320,7 +333,7 @@
       document.getElementById('hud').style.display = 'flex';
       document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
       snd(240, 0.16, 'triangle', 0.06);
-      toast(`${cfg.name}: открытый план без тупиков. Ищи батарейки и ключи.`);
+      toast(`${cfg.name}: в тумбочках спрятаны ${cfg.fuses} предохранителей и 3 ключа.`);
     }
 
     function endGame(win, reason) {
@@ -398,6 +411,17 @@
       }
     }
 
+    function collectFuse() {
+      state.fuses++;
+      snd(580, 0.14, 'triangle', 0.06);
+      if (state.fuses >= state.fusesNeed && !exitUnlocked) {
+        exitUnlocked = true;
+        toast(`Предохранитель (${state.fuses}/${state.fusesNeed})! Все собраны — беги к EXIT!`);
+      } else {
+        toast(`Предохранитель найден (${state.fuses}/${state.fusesNeed})!`);
+      }
+    }
+
     function interact() {
       const target = findTargetObject();
       if (!target) {
@@ -427,13 +451,7 @@
           snd(620, 0.14, 'triangle', 0.06);
           toast('В тумбочке: Ключ от Оружейной!');
         } else if (cab.loot === 'fuse') {
-          state.fuses++;
-          snd(580, 0.14, 'triangle', 0.06);
-          toast(`В тумбочке: Предохранитель (${state.fuses}/${state.fusesNeed})!`);
-          if (state.fuses >= state.fusesNeed && !exitUnlocked) {
-            exitUnlocked = true;
-            toast('Все предохранители собраны! Беги к EXIT.');
-          }
+          collectFuse();
         } else if (cab.loot === 'bat') {
           state.battery = Math.min(100, state.battery + 45);
           snd(700, 0.12, 'sine', 0.05);
@@ -497,7 +515,6 @@
     }
     document.getElementById('act-btn').addEventListener('click', interact);
 
-    // Единый надёжный джойстик без конфликта pointer/touch
     const stick = document.getElementById('stick');
     const knob = document.getElementById('knob');
     let stickTouchId = null;
@@ -570,7 +587,6 @@
       if (stickMouseDown) resetStick();
     });
 
-    // Поворот камеры свайпом по экрану (отдельно от джойстика)
     let lookTouchId = null, lookMouseDown = false, lastX = 0;
     canvas.addEventListener('touchstart', (e) => {
       if (lookTouchId !== null) return;
@@ -714,7 +730,10 @@
 
       const sprites = [];
       for (const b of batteries) {
-        if (!b.taken) sprites.push({ x: b.x, y: b.y, color: '#4ade80', scale: 0.32, isBat: true });
+        if (!b.taken) sprites.push({ x: b.x, y: b.y, color: '#4ade80', scale: 0.32, isItem: true });
+      }
+      for (const f of floorFuses) {
+        if (!f.taken) sprites.push({ x: f.x, y: f.y, color: '#38bdf8', scale: 0.35, isItem: true });
       }
       if (state.monster.active) {
         sprites.push({ x: state.monster.x, y: state.monster.y, color: '#ef4444', scale: 0.94 });
@@ -739,7 +758,7 @@
 
         ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.15 - dist / (reach + 4)));
         ctx.fillStyle = sp.color;
-        const top = h / 2 - size / 2 + (sp.isBat ? size * 0.45 : 0);
+        const top = h / 2 - size / 2 + (sp.isItem ? size * 0.45 : 0);
         ctx.fillRect(sx - size * 0.35, top, size * 0.7, size);
         ctx.globalAlpha = 1;
       }
@@ -783,6 +802,11 @@
         if (b.taken) continue;
         mctx.fillStyle = '#4ade80';
         mctx.fillRect(ox + b.x * cell - 2, oy + b.y * cell - 2, 4, 4);
+      }
+      for (const f of floorFuses) {
+        if (f.taken) continue;
+        mctx.fillStyle = '#38bdf8';
+        mctx.fillRect(ox + f.x * cell - 2, oy + f.y * cell - 2, 4, 4);
       }
 
       mctx.font = 'bold 7.5px system-ui, sans-serif';
@@ -859,6 +883,12 @@
             state.battery = Math.min(100, state.battery + 45);
             snd(700, 0.12, 'sine', 0.05);
             toast('Батарейка подобрана (+45% фонарика)!');
+          }
+        }
+        for (const f of floorFuses) {
+          if (!f.taken && Math.hypot(f.x - p.x, f.y - p.y) < 0.85) {
+            f.taken = true;
+            collectFuse();
           }
         }
 
