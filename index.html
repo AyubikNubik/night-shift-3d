@@ -28,6 +28,13 @@
       background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.7);
       color: #bae6fd; font-weight: 700; font-size: 13px; pointer-events: none;
     }
+    #guide-hint {
+      position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 7;
+      display: none; padding: 7px 14px; border-radius: 12px;
+      background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a; font-size: 12.5px; font-weight: 600; pointer-events: none;
+      white-space: nowrap; max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+    }
     #hud {
       position: fixed; inset: 0; z-index: 4; display: none; pointer-events: none;
       flex-direction: column; justify-content: space-between; padding: 12px;
@@ -60,9 +67,14 @@
     .btn {
       padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.4);
       background: rgba(15, 23, 42, 0.94); color: #f8fafc; font-weight: 700; font-size: 13px;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
     }
     .btn.primary { background: #22c55e; color: #052e16; border: 0; font-size: 15px; padding: 12px 22px; }
     .btn.active { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
+    .btn.hint-glow {
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.35);
+    }
     #toast {
       position: fixed; left: 50%; bottom: 156px; transform: translateX(-50%); z-index: 9;
       background: rgba(2, 6, 23, 0.96); border: 1px solid rgba(250, 204, 21, 0.6);
@@ -94,6 +106,7 @@
   <div id="danger"></div>
   <div id="fake-flash"></div>
   <div id="hide-badge">Ты прячешься в шкафу — босс тебя не видит</div>
+  <div id="guide-hint">↑ Иди к цели</div>
   <div id="toast"></div>
   <div id="err"></div>
 
@@ -137,6 +150,7 @@
     <div class="bottom-row">
       <div id="stick"><div id="knob"></div></div>
       <div class="controls">
+        <button type="button" class="btn" id="cam-btn">Камера: 1-е</button>
         <button type="button" class="btn" id="torch-btn">Фонарик: ВКЛ</button>
         <button type="button" class="btn" id="act-btn">Взаимодействие</button>
         <button type="button" class="btn" id="menu-btn">Меню</button>
@@ -171,10 +185,10 @@
 
     const DIFFS = {
       practice:  { name: 'Практика',      fuses: 3, monster: false, fake: false, speed: 0,    drain: 0.7,  catchDist: 0.75 },
-      easy:      { name: 'Лёгкий',        fuses: 3, monster: true,  fake: true,  speed: 1.35, drain: 1.4,  catchDist: 0.75 },
-      normal:    { name: 'Нормальный',    fuses: 3, monster: true,  fake: true,  speed: 1.85, drain: 2.0,  catchDist: 0.80 },
-      hard:      { name: 'Сложный',       fuses: 5, monster: true,  fake: true,  speed: 2.35, drain: 2.8,  catchDist: 0.85 },
-      superhard: { name: 'Супер сложный', fuses: 7, monster: true,  fake: true,  speed: 2.9,  drain: 3.6,  catchDist: 0.90 }
+      easy:      { name: 'Лёгкий',        fuses: 3, monster: true,  fake: true,  speed: 1.25, drain: 1.4,  catchDist: 0.75 },
+      normal:    { name: 'Нормальный',    fuses: 3, monster: true,  fake: true,  speed: 1.70, drain: 2.0,  catchDist: 0.80 },
+      hard:      { name: 'Сложный',       fuses: 5, monster: true,  fake: true,  speed: 2.15, drain: 2.8,  catchDist: 0.85 },
+      superhard: { name: 'Супер сложный', fuses: 7, monster: true,  fake: true,  speed: 2.65, drain: 3.6,  catchDist: 0.90 }
     };
 
     const ROOMS = [
@@ -239,6 +253,7 @@
       running: false,
       hidden: false,
       hideReturnPos: null,
+      thirdPerson: false,
       fuses: 0,
       fusesNeed: 3,
       keys: new Set(),
@@ -246,7 +261,7 @@
       torchOn: true,
       boostTimer: 0,
       stepAcc: 0,
-      player: { x: 3.5, y: 3.0, angle: 0 },
+      player: { x: 3.5, y: 3.0, angle: 0, targetAngle: 0, vx: 0, vy: 0 },
       monster: { x: 15.0, y: 13.0, active: false, wanderAngle: 0, wanderTimer: 0 },
       fakeBoss: { x: 11.0, y: 8.0, active: false, cooldown: 0, dirAngle: 0 }
     };
@@ -269,7 +284,7 @@
     }
 
     function isBlocked(x, y) {
-      const r = 0.14;
+      const r = 0.16;
       for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
         const c = map[Math.floor(py)]?.[Math.floor(px)];
         if (c === undefined || c === 1 || c === 2 || c === 3 || c === 5 || c === 6 || c === 7 || c === 8) return true;
@@ -318,6 +333,11 @@
       }
     }
 
+    function updateCamButton() {
+      document.getElementById('cam-btn').textContent = state.thirdPerson ? 'Камера: 3-е' : 'Камера: 1-е';
+      document.getElementById('cam-btn').classList.toggle('active', state.thirdPerson);
+    }
+
     function startGame() {
       const cfg = DIFFS[selectedDiff];
       setupWorld(cfg.fuses);
@@ -327,6 +347,7 @@
       state.hidden = false;
       state.hideReturnPos = null;
       document.getElementById('hide-badge').style.display = 'none';
+      document.getElementById('guide-hint').style.display = 'block';
       state.fuses = 0;
       state.fusesNeed = cfg.fuses;
       state.keys.clear();
@@ -344,7 +365,7 @@
           if (!isBlocked(sx, sy)) break;
         }
       }
-      state.player = { x: sx, y: sy, angle: 0 };
+      state.player = { x: sx, y: sy, angle: 0, targetAngle: 0, vx: 0, vy: 0 };
       state.monster = { x: 15.0, y: 13.0, active: cfg.monster, wanderAngle: 0, wanderTimer: 0 };
       state.fakeBoss = { x: 11.0, y: 8.0, active: cfg.fake, cooldown: 0, dirAngle: Math.random() * Math.PI * 2 };
 
@@ -352,14 +373,16 @@
       document.getElementById('end').classList.add('hidden');
       document.getElementById('hud').style.display = 'flex';
       document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
+      updateCamButton();
       snd(240, 0.16, 'triangle', 0.06);
-      toast(`${cfg.name}: в шкафчиках можно спрятаться от монстра.`);
+      toast(`${cfg.name}: следуй за стрелкой подсказки, прячься в шкафах.`);
     }
 
     function endGame(win, reason) {
       state.running = false;
       state.hidden = false;
       document.getElementById('hide-badge').style.display = 'none';
+      document.getElementById('guide-hint').style.display = 'none';
       document.getElementById('hud').style.display = 'none';
       document.getElementById('end-title').textContent = win ? 'Побег успешен!' : 'Смена прервана';
       document.getElementById('end-sub').textContent = reason;
@@ -373,9 +396,18 @@
       state.running = false;
       state.hidden = false;
       document.getElementById('hide-badge').style.display = 'none';
+      document.getElementById('guide-hint').style.display = 'none';
       document.getElementById('hud').style.display = 'none';
       document.getElementById('menu').classList.remove('hidden');
     });
+
+    function toggleCamera() {
+      state.thirdPerson = !state.thirdPerson;
+      updateCamButton();
+      snd(480, 0.07, 'triangle', 0.04);
+      toast(state.thirdPerson ? 'Включён вид от 3-го лица.' : 'Включён вид от 1-го лица.');
+    }
+    document.getElementById('cam-btn').addEventListener('click', toggleCamera);
 
     function toggleTorch() {
       if (state.battery <= 0 && !state.torchOn) {
@@ -419,8 +451,10 @@
 
     function updateActionButtonLabel() {
       const btn = document.getElementById('act-btn');
+      btn.classList.remove('hint-glow');
       if (state.hidden) {
         btn.textContent = 'Выйти из шкафа';
+        btn.classList.add('hint-glow');
         return;
       }
       const target = findTargetObject();
@@ -428,17 +462,18 @@
         btn.textContent = 'Взаимодействие';
         return;
       }
+      btn.classList.add('hint-glow');
       if (target.cell === 8) {
-        btn.textContent = 'Спрятаться от монстра';
+        btn.textContent = 'Спрятаться [E]';
       } else if (target.cell === 6) {
         const cab = cabinets.get(`${target.x},${target.y}`);
-        btn.textContent = cab?.opened ? 'Тумбочка обыскана' : 'Открыть тумбочку';
+        btn.textContent = cab?.opened ? 'Обыскано' : 'Открыть тумбочку [E]';
       } else if (target.cell === 5) {
-        btn.textContent = 'Открыть дверь';
+        btn.textContent = 'Открыть дверь [E]';
       } else if (target.cell === 2 || target.cell === 3 || target.cell === 7) {
-        btn.textContent = 'Открыть запертую дверь';
+        btn.textContent = 'Запертая дверь [E]';
       } else if (target.cell === 4) {
-        btn.textContent = 'Открыть EXIT';
+        btn.textContent = 'EXIT [E]';
       }
     }
 
@@ -479,6 +514,8 @@
         state.hideReturnPos = { x: state.player.x, y: state.player.y };
         state.player.x = tx + 0.5;
         state.player.y = ty + 0.5;
+        state.player.vx = 0;
+        state.player.vy = 0;
         document.getElementById('hide-badge').style.display = 'block';
         snd(180, 0.16, 'triangle', 0.05);
         toast('Ты спрятался от монстра в шкафу!');
@@ -654,7 +691,7 @@
     canvas.addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === lookTouchId) {
-          state.player.angle += (t.clientX - lastX) * 0.007;
+          state.player.targetAngle += (t.clientX - lastX) * 0.0065;
           lastX = t.clientX;
           break;
         }
@@ -673,7 +710,7 @@
     });
     window.addEventListener('mousemove', (e) => {
       if (!lookMouseDown) return;
-      state.player.angle += (e.clientX - lastX) * 0.007;
+      state.player.targetAngle += (e.clientX - lastX) * 0.0065;
       lastX = e.clientX;
     });
     window.addEventListener('mouseup', () => { lookMouseDown = false; });
@@ -686,6 +723,7 @@
       if (!state.running) return;
       if (k === 'e' || k === 'f') interact();
       if (k === 'l') toggleTorch();
+      if (k === 'v') toggleCamera();
     });
     addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
 
@@ -700,6 +738,57 @@
         if (d < bestD) { bestD = d; best = r; }
       }
       return best;
+    }
+
+    function getGuideTarget() {
+      const p = state.player;
+      if (state.fuses >= state.fusesNeed) {
+        return { x: 20.0, y: 8.0, label: 'Беги к EXIT', action: 'Нажми [E] у двери EXIT' };
+      }
+
+      let best = null, bestD = Infinity;
+      for (const f of floorFuses) {
+        if (f.taken) continue;
+        const d = Math.hypot(f.x - p.x, f.y - p.y);
+        if (d < bestD) { bestD = d; best = { x: f.x, y: f.y, label: 'Предохранитель', action: 'Подойди и забери' }; }
+      }
+      for (const [key, cab] of cabinets.entries()) {
+        if (cab.opened) continue;
+        if (cab.loot === 'fuse' || cab.loot.startsWith('key_')) {
+          const [cx, cy] = key.split(',').map(Number);
+          const d = Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y);
+          if (d < bestD) {
+            bestD = d;
+            best = {
+              x: cx + 0.5, y: cy + 0.5,
+              label: cab.loot === 'fuse' ? 'Тумбочка (предохранитель)' : 'Тумбочка (ключ)',
+              action: 'Нажми Взаимодействие'
+            };
+          }
+        }
+      }
+      if (!best) {
+        for (const [key, cab] of cabinets.entries()) {
+          if (cab.opened) continue;
+          const [cx, cy] = key.split(',').map(Number);
+          const d = Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y);
+          if (d < bestD) { bestD = d; best = { x: cx + 0.5, y: cy + 0.5, label: 'Обыщи тумбочку', action: 'Нажми Взаимодействие' }; }
+        }
+      }
+      return best || { x: 20.0, y: 8.0, label: 'К выходу EXIT', action: 'Проверь EXIT' };
+    }
+
+    function arrowFromRelAngle(rel) {
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      if (rel > -0.45 && rel <= 0.45) return '↑';
+      if (rel > 0.45 && rel <= 1.25) return '↗';
+      if (rel > 1.25 && rel <= 1.95) return '→';
+      if (rel > 1.95 && rel <= 2.7) return '↘';
+      if (rel < -0.45 && rel >= -1.25) return '↖';
+      if (rel < -1.25 && rel >= -1.95) return '←';
+      if (rel < -1.95 && rel >= -2.7) return '↙';
+      return '↓';
     }
 
     function render3D() {
@@ -723,6 +812,9 @@
       const rays = Math.min(220, Math.floor(w / 3));
       const fov = Math.PI / 2.75;
       const p = state.player;
+      const camDist = state.thirdPerson ? 1.45 : 0;
+      const camX = p.x - Math.cos(p.angle) * camDist;
+      const camY = p.y - Math.sin(p.angle) * camDist;
       const zBuf = new Float32Array(rays);
       const reach = torchActive ? (7.5 + batRatio * 11.5) : 4.2;
 
@@ -733,8 +825,8 @@
         let dist = 0, hit = 1, hitX = 0, hitY = 0;
         while (dist < 20) {
           dist += 0.05;
-          hitX = p.x + cos * dist;
-          hitY = p.y + sin * dist;
+          hitX = camX + cos * dist;
+          hitY = camY + sin * dist;
           const cell = map[Math.floor(hitY)]?.[Math.floor(hitX)];
           if (cell && cell !== 0) { hit = cell; break; }
         }
@@ -802,10 +894,10 @@
       if (state.fakeBoss.active) {
         sprites.push({ x: state.fakeBoss.x, y: state.fakeBoss.y, color: '#e879f9', scale: 0.90 });
       }
-      sprites.sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y));
+      sprites.sort((a, b) => Math.hypot(b.x - camX, b.y - camY) - Math.hypot(a.x - camX, a.y - camY));
 
       for (const sp of sprites) {
-        const dx = sp.x - p.x, dy = sp.y - p.y;
+        const dx = sp.x - camX, dy = sp.y - camY;
         const dist = Math.hypot(dx, dy);
         let rel = Math.atan2(dy, dx) - p.angle;
         while (rel > Math.PI) rel -= Math.PI * 2;
@@ -824,6 +916,21 @@
         ctx.globalAlpha = 1;
       }
 
+      if (state.thirdPerson && !state.hidden) {
+        const guardW = Math.min(92, w * 0.11);
+        const guardH = Math.min(220, h * 0.34);
+        const gx = w / 2 - guardW / 2;
+        const gy = h - guardH - 18;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        ctx.fillRect(gx + guardW * 0.18, gy + guardH * 0.22, guardW * 0.64, guardH * 0.56);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(gx + guardW * 0.22, gy + guardH * 0.45, guardW * 0.56, guardH * 0.1);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(w / 2, gy + guardH * 0.12, guardW * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       const beamR = torchActive ? w * (0.36 + batRatio * 0.28) : w * 0.28;
       const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.04, w / 2, h / 2, beamR);
       if (torchActive) {
@@ -836,6 +943,24 @@
       }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
+
+      if (state.running && !state.hidden) {
+        const gt = getGuideTarget();
+        if (gt) {
+          const ang = Math.atan2(gt.y - p.y, gt.x - p.x) - p.angle;
+          const arrow = arrowFromRelAngle(ang);
+          const dist = Math.round(Math.hypot(gt.x - p.x, gt.y - p.y));
+          ctx.save();
+          ctx.translate(w / 2, h * 0.24);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.9)';
+          ctx.font = 'bold 28px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(arrow, 0, 0);
+          ctx.font = '600 12px system-ui, sans-serif';
+          ctx.fillText(`${dist}м`, 0, 18);
+          ctx.restore();
+        }
+      }
     }
 
     function drawMinimap(roomId) {
@@ -909,7 +1034,6 @@
         mctx.beginPath(); mctx.arc(worldToMapX(state.fakeBoss.x), worldToMapY(state.fakeBoss.y), 4.0, 0, Math.PI * 2); mctx.fill();
       }
 
-      // Направление взгляда игрока
       const dirLen = 11;
       mctx.strokeStyle = state.hidden ? '#7dd3fc' : '#86efac';
       mctx.lineWidth = 2;
@@ -941,7 +1065,7 @@
 
         if (!state.hidden) {
           if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
-          const speed = state.boostTimer > 0 ? 3.2 : 2.35;
+          const maxSpeed = state.boostTimer > 0 ? 2.45 : 1.65;
 
           let ix = moveVec.x;
           let iy = moveVec.y;
@@ -949,21 +1073,37 @@
           if (keysDown.has('s') || keysDown.has('arrowdown')) iy += 1;
           if (keysDown.has('a')) ix -= 1;
           if (keysDown.has('d')) ix += 1;
-          if (keysDown.has('arrowleft')) p.angle -= 2.2 * dt;
-          if (keysDown.has('arrowright')) p.angle += 2.2 * dt;
+          if (keysDown.has('arrowleft')) p.targetAngle -= 1.85 * dt;
+          if (keysDown.has('arrowright')) p.targetAngle += 1.85 * dt;
+
+          const angleLerp = 1 - Math.exp(-14 * dt);
+          p.angle += (p.targetAngle - p.angle) * angleLerp;
 
           const len = Math.hypot(ix, iy);
           if (len > 1) { ix /= len; iy /= len; }
 
           const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
           const rx = -fy, ry = fx;
-          const vx = (fx * -iy + rx * ix) * speed * dt;
-          const vy = (fy * -iy + ry * ix) * speed * dt;
-          if (Math.abs(vx) > 0.0001 && !isBlocked(p.x + vx, p.y)) p.x += vx;
-          if (Math.abs(vy) > 0.0001 && !isBlocked(p.x, p.y + vy)) p.y += vy;
+          const targetVx = (fx * -iy + rx * ix) * maxSpeed;
+          const targetVy = (fy * -iy + ry * ix) * maxSpeed;
 
-          const moved = Math.hypot(vx, vy);
-          if (moved > 0.005) {
+          const moveLerp = 1 - Math.exp(-9.5 * dt);
+          p.vx += (targetVx - p.vx) * moveLerp;
+          p.vy += (targetVy - p.vy) * moveLerp;
+
+          const stepX = p.vx * dt;
+          const stepY = p.vy * dt;
+          if (Math.abs(stepX) > 0.0001) {
+            if (!isBlocked(p.x + stepX, p.y)) p.x += stepX;
+            else p.vx = 0;
+          }
+          if (Math.abs(stepY) > 0.0001) {
+            if (!isBlocked(p.x, p.y + stepY)) p.y += stepY;
+            else p.vy = 0;
+          }
+
+          const moved = Math.hypot(stepX, stepY);
+          if (moved > 0.004) {
             state.stepAcc += moved;
             if (state.stepAcc > 1.35) { state.stepAcc = 0; snd(95, 0.04, 'sine', 0.025); }
           }
@@ -1066,6 +1206,13 @@
         document.getElementById('danger').style.opacity = String(danger * 0.85);
 
         const room = currentRoom();
+        const gt = getGuideTarget();
+        const hintEl = document.getElementById('guide-hint');
+        if (gt) {
+          const arrow = arrowFromRelAngle(Math.atan2(gt.y - p.y, gt.x - p.x) - p.angle);
+          hintEl.textContent = `${arrow} ${gt.label} · ${gt.action}`;
+        }
+
         document.getElementById('room-txt').textContent = `Комната: ${room.name}`;
         document.getElementById('fuse-txt').textContent = `Предохранители: ${state.fuses} / ${state.fusesNeed}`;
         document.getElementById('key-txt').textContent = `Ключи: ${state.keys.size} / 3`;
