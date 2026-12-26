@@ -86,7 +86,7 @@
   <div id="menu" class="overlay">
     <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
     <p style="margin:0; max-width:440px; opacity:.86; font-size:14px;">
-      Лабиринт из 20 комнат, жёлтые двери, коричневые тумбочки с лутом, 3 замка, босс и Fake boss.
+      Лабиринт из 20 комнат, жёлтые двери, коричневые тумбочки, батарейки на карте и в шкафах, босс и Fake boss.
     </p>
     <div class="diff-grid" id="diffs">
       <button type="button" class="btn" data-d="practice">Практика (3, без босса)</button>
@@ -120,7 +120,7 @@
       <div id="stick"><div id="knob"></div></div>
       <div class="controls">
         <button type="button" class="btn" id="torch-btn">Фонарик: ВКЛ</button>
-        <button type="button" class="btn" id="act-btn">Открыть / EXIT</button>
+        <button type="button" class="btn" id="act-btn">Взаимодействие</button>
         <button type="button" class="btn" id="menu-btn">Меню</button>
       </div>
     </div>
@@ -229,6 +229,7 @@
 
     let map = BASE_MAP.map((r) => r.slice());
     let cabinets = new Map();
+    let batteries = [];
     let exitUnlocked = false;
     let fakeFlash = 0;
 
@@ -266,6 +267,7 @@
     function setupWorld(fusesNeed) {
       map = BASE_MAP.map((r) => r.slice());
       cabinets = new Map();
+      batteries = [];
 
       const cabCoords = [];
       for (let y = 0; y < map.length; y++) {
@@ -281,9 +283,16 @@
       shuffle(cabCoords);
       const pool = ['key_server', 'key_storage', 'key_armory', 'bat', 'bat', 'bat', 'bat', 'boost', 'boost'];
       for (let i = 0; i < fusesNeed; i++) pool.push('fuse');
-
       for (let i = 0; i < pool.length && i < cabCoords.length; i++) {
         cabinets.get(cabCoords[i]).loot = pool[i];
+      }
+
+      const batSpots = [
+        [6.5, 2.0], [10.5, 2.0], [14.5, 6.0], [6.5, 10.0],
+        [14.5, 10.0], [2.5, 14.0], [10.5, 14.0], [18.5, 14.0]
+      ];
+      for (const [bx, by] of batSpots) {
+        batteries.push({ x: bx, y: by, taken: false });
       }
     }
 
@@ -309,7 +318,7 @@
       document.getElementById('hud').style.display = 'flex';
       document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
       snd(240, 0.16, 'triangle', 0.06);
-      toast(`${cfg.name}: жёлтые двери, коричневые тумбочки. Ищи ключи и предохранители.`);
+      toast(`${cfg.name}: обыскивай тумбочки и собирай батарейки.`);
     }
 
     function endGame(win, reason) {
@@ -331,7 +340,7 @@
 
     function toggleTorch() {
       if (state.battery <= 0 && !state.torchOn) {
-        toast('Батарея села! Ищи батарейки в тумбочках.');
+        toast('Батарея села! Подбери батарейку или обыщи тумбочку.');
         return;
       }
       state.torchOn = !state.torchOn;
@@ -340,102 +349,151 @@
     }
     document.getElementById('torch-btn').addEventListener('click', toggleTorch);
 
-    function interact() {
+    function findTargetObject() {
       const p = state.player;
+      const cos = Math.cos(p.angle), sin = Math.sin(p.angle);
+
+      // 1. Сначала смотрим по направлению взгляда игрока (до ~1.8 клетки)
+      for (let d = 0.35; d <= 1.85; d += 0.15) {
+        const tx = Math.floor(p.x + cos * d);
+        const ty = Math.floor(p.y + sin * d);
+        const cell = map[ty]?.[tx];
+        if (cell === 6 || cell === 5 || cell === 2 || cell === 3 || cell === 7 || cell === 4) {
+          return { x: tx, y: ty, cell };
+        }
+      }
+
+      // 2. Запасной вариант: ближайший интерактивный объект рядом
+      let best = null, bestDist = Infinity;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const tx = Math.floor(p.x) + dx;
           const ty = Math.floor(p.y) + dy;
           const cell = map[ty]?.[tx];
-          if (cell === 6) {
-            const cab = cabinets.get(`${tx},${ty}`);
-            if (!cab) return;
-            if (cab.opened) {
-              toast('Тумбочка уже обыскана.');
-              return;
-            }
-            cab.opened = true;
-            if (cab.loot === 'key_server') {
-              state.keys.add('server');
-              snd(620, 0.14, 'triangle', 0.06);
-              toast('В тумбочке: Ключ от Серверной!');
-            } else if (cab.loot === 'key_storage') {
-              state.keys.add('storage');
-              snd(620, 0.14, 'triangle', 0.06);
-              toast('В тумбочке: Ключ от Склада №2!');
-            } else if (cab.loot === 'key_armory') {
-              state.keys.add('armory');
-              snd(620, 0.14, 'triangle', 0.06);
-              toast('В тумбочке: Ключ от Оружейной!');
-            } else if (cab.loot === 'fuse') {
-              state.fuses++;
-              snd(580, 0.14, 'triangle', 0.06);
-              toast(`В тумбочке: Предохранитель (${state.fuses}/${state.fusesNeed})!`);
-              if (state.fuses >= state.fusesNeed && !exitUnlocked) {
-                exitUnlocked = true;
-                toast('Все предохранители собраны! Беги к EXIT.');
-              }
-            } else if (cab.loot === 'bat') {
-              state.battery = Math.min(100, state.battery + 45);
-              snd(700, 0.12, 'sine', 0.05);
-              toast('В тумбочке: Батарейка (+45% фонарика)!');
-            } else if (cab.loot === 'boost') {
-              state.boostTimer = 5.0;
-              snd(820, 0.14, 'triangle', 0.05);
-              toast('В тумбочке: Адреналин (ускорение на 5 сек)!');
-            } else {
-              snd(200, 0.09, 'sine', 0.04);
-              toast('В тумбочке пусто.');
-            }
-            return;
-          }
-          if (cell === 5) {
-            map[ty][tx] = 0;
-            snd(380, 0.12, 'triangle', 0.05);
-            toast('Дверь открыта.');
-            return;
-          }
-          if (cell === 2) {
-            if (state.keys.has('server')) {
-              map[ty][tx] = 0;
-              snd(460, 0.18, 'triangle', 0.06);
-              toast('Дверь в Серверную открыта!');
-            } else {
-              toast('Нужен ключ от Серверной (1/3 замков).');
-            }
-            return;
-          }
-          if (cell === 3) {
-            if (state.keys.has('storage')) {
-              map[ty][tx] = 0;
-              snd(460, 0.18, 'triangle', 0.06);
-              toast('Дверь в Склад №2 открыта!');
-            } else {
-              toast('Нужен ключ от Склада №2 (2/3 замков).');
-            }
-            return;
-          }
-          if (cell === 7) {
-            if (state.keys.has('armory')) {
-              map[ty][tx] = 0;
-              snd(460, 0.18, 'triangle', 0.06);
-              toast('Дверь в Оружейную открыта!');
-            } else {
-              toast('Нужен ключ от Оружейной (3/3 замков).');
-            }
-            return;
-          }
-          if (cell === 4) {
-            if (state.fuses >= state.fusesNeed) {
-              endGame(true, `Собрано ${state.fusesNeed}/${state.fusesNeed} предохранителей. Ты сбежал!`);
-            } else {
-              toast(`EXIT закрыт: предохранителей ${state.fuses}/${state.fusesNeed}.`);
-            }
-            return;
+          if (cell === 6 || cell === 5 || cell === 2 || cell === 3 || cell === 7 || cell === 4) {
+            const dist = Math.hypot((tx + 0.5) - p.x, (ty + 0.5) - p.y);
+            if (dist < bestDist) { bestDist = dist; best = { x: tx, y: ty, cell }; }
           }
         }
       }
-      toast('Подойди ближе к тумбочке, двери или EXIT.');
+      return best;
+    }
+
+    function updateActionButtonLabel() {
+      const btn = document.getElementById('act-btn');
+      const target = findTargetObject();
+      if (!target) {
+        btn.textContent = 'Взаимодействие';
+        return;
+      }
+      if (target.cell === 6) {
+        const cab = cabinets.get(`${target.x},${target.y}`);
+        btn.textContent = cab?.opened ? 'Тумбочка обыскана' : 'Открыть тумбочку';
+      } else if (target.cell === 5) {
+        btn.textContent = 'Открыть дверь';
+      } else if (target.cell === 2 || target.cell === 3 || target.cell === 7) {
+        btn.textContent = 'Открыть запертую дверь';
+      } else if (target.cell === 4) {
+        btn.textContent = 'Открыть EXIT';
+      }
+    }
+
+    function interact() {
+      const target = findTargetObject();
+      if (!target) {
+        toast('Подойди ближе к двери, тумбочке или EXIT.');
+        return;
+      }
+      const { x: tx, y: ty, cell } = target;
+
+      if (cell === 6) {
+        const cab = cabinets.get(`${tx},${ty}`);
+        if (!cab) return;
+        if (cab.opened) {
+          toast('Тумбочка уже обыскана.');
+          return;
+        }
+        cab.opened = true;
+        if (cab.loot === 'key_server') {
+          state.keys.add('server');
+          snd(620, 0.14, 'triangle', 0.06);
+          toast('В тумбочке: Ключ от Серверной!');
+        } else if (cab.loot === 'key_storage') {
+          state.keys.add('storage');
+          snd(620, 0.14, 'triangle', 0.06);
+          toast('В тумбочке: Ключ от Склада №2!');
+        } else if (cab.loot === 'key_armory') {
+          state.keys.add('armory');
+          snd(620, 0.14, 'triangle', 0.06);
+          toast('В тумбочке: Ключ от Оружейной!');
+        } else if (cab.loot === 'fuse') {
+          state.fuses++;
+          snd(580, 0.14, 'triangle', 0.06);
+          toast(`В тумбочке: Предохранитель (${state.fuses}/${state.fusesNeed})!`);
+          if (state.fuses >= state.fusesNeed && !exitUnlocked) {
+            exitUnlocked = true;
+            toast('Все предохранители собраны! Беги к EXIT.');
+          }
+        } else if (cab.loot === 'bat') {
+          state.battery = Math.min(100, state.battery + 45);
+          snd(700, 0.12, 'sine', 0.05);
+          toast('В тумбочке: Батарейка (+45% фонарика)!');
+        } else if (cab.loot === 'boost') {
+          state.boostTimer = 5.0;
+          snd(820, 0.14, 'triangle', 0.05);
+          toast('В тумбочке: Адреналин (ускорение на 5 сек)!');
+        } else {
+          snd(200, 0.09, 'sine', 0.04);
+          toast('В тумбочке пусто.');
+        }
+        updateActionButtonLabel();
+        return;
+      }
+
+      if (cell === 5) {
+        map[ty][tx] = 0;
+        snd(380, 0.12, 'triangle', 0.05);
+        toast('Дверь открыта.');
+        updateActionButtonLabel();
+        return;
+      }
+      if (cell === 2) {
+        if (state.keys.has('server')) {
+          map[ty][tx] = 0;
+          snd(460, 0.18, 'triangle', 0.06);
+          toast('Запертая дверь в Серверную открыта!');
+        } else {
+          toast('Дверь заперта: нужен ключ от Серверной.');
+        }
+        return;
+      }
+      if (cell === 3) {
+        if (state.keys.has('storage')) {
+          map[ty][tx] = 0;
+          snd(460, 0.18, 'triangle', 0.06);
+          toast('Запертая дверь в Склад №2 открыта!');
+        } else {
+          toast('Дверь заперта: нужен ключ от Склада №2.');
+        }
+        return;
+      }
+      if (cell === 7) {
+        if (state.keys.has('armory')) {
+          map[ty][tx] = 0;
+          snd(460, 0.18, 'triangle', 0.06);
+          toast('Запертая дверь в Оружейную открыта!');
+        } else {
+          toast('Дверь заперта: нужен ключ от Оружейной.');
+        }
+        return;
+      }
+      if (cell === 4) {
+        if (state.fuses >= state.fusesNeed) {
+          endGame(true, `Собрано ${state.fusesNeed}/${state.fusesNeed} предохранителей. Ты сбежал!`);
+        } else {
+          toast(`EXIT закрыт: предохранителей ${state.fuses}/${state.fusesNeed}.`);
+        }
+      }
     }
     document.getElementById('act-btn').addEventListener('click', interact);
 
@@ -647,6 +705,9 @@
       }
 
       const sprites = [];
+      for (const b of batteries) {
+        if (!b.taken) sprites.push({ x: b.x, y: b.y, color: '#4ade80', scale: 0.32, isBat: true });
+      }
       if (state.monster.active) {
         sprites.push({ x: state.monster.x, y: state.monster.y, color: '#ef4444', scale: 0.94 });
       }
@@ -670,7 +731,8 @@
 
         ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.15 - dist / (reach + 4)));
         ctx.fillStyle = sp.color;
-        ctx.fillRect(sx - size * 0.35, h / 2 - size / 2, size * 0.7, size);
+        const top = h / 2 - size / 2 + (sp.isBat ? size * 0.45 : 0);
+        ctx.fillRect(sx - size * 0.35, top, size * 0.7, size);
         ctx.globalAlpha = 1;
       }
 
@@ -707,6 +769,12 @@
           else mctx.fillStyle = '#0f172a';
           mctx.fillRect(ox + x * cell, oy + y * cell, cell - 0.5, cell - 0.5);
         }
+      }
+
+      for (const b of batteries) {
+        if (b.taken) continue;
+        mctx.fillStyle = '#4ade80';
+        mctx.fillRect(ox + b.x * cell - 2, oy + b.y * cell - 2, 4, 4);
       }
 
       mctx.font = 'bold 7.5px system-ui, sans-serif';
@@ -777,6 +845,15 @@
           if (state.stepAcc > 1.35) { state.stepAcc = 0; snd(95, 0.04, 'sine', 0.025); }
         }
 
+        for (const b of batteries) {
+          if (!b.taken && Math.hypot(b.x - p.x, b.y - p.y) < 0.85) {
+            b.taken = true;
+            state.battery = Math.min(100, state.battery + 45);
+            snd(700, 0.12, 'sine', 0.05);
+            toast('Батарейка подобрана (+45% фонарика)!');
+          }
+        }
+
         if (state.torchOn && state.battery > 0) {
           state.battery = Math.max(0, state.battery - dt * cfg.drain);
           if (state.battery === 0) {
@@ -845,6 +922,7 @@
         document.getElementById('exit-txt').textContent = exitUnlocked ? 'EXIT: открыт' : 'EXIT: закрыт';
         document.getElementById('bat-txt').textContent = `${Math.round(state.battery)}%`;
         document.getElementById('bat-bar').style.width = `${state.battery}%`;
+        updateActionButtonLabel();
         drawMinimap(room.id);
       }
 
