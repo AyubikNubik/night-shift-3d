@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#05070d" />
   <link rel="manifest" href="manifest.json" />
   <title>Night Shift 3D</title>
@@ -12,7 +12,10 @@
       margin: 0; width: 100%; height: 100%; overflow: hidden;
       background: #05070d; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
     }
-    canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
+    canvas#view {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; z-index: 1; touch-action: none;
+    }
     #danger {
       position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
       box-shadow: inset 0 0 120px 38px rgba(220, 38, 38, 0.88);
@@ -35,7 +38,7 @@
       white-space: nowrap; max-width: 56vw; overflow: hidden; text-overflow: ellipsis;
     }
     #hud {
-      position: fixed; inset: 0; z-index: 5; display: none; pointer-events: none;
+      position: fixed; inset: 0; z-index: 15; display: none; pointer-events: none;
       flex-direction: column; justify-content: space-between; padding: 10px;
     }
     .top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -56,12 +59,12 @@
     }
     .bottom-row {
       display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
-      width: 100%; position: relative; z-index: 15;
+      width: 100%; position: relative; z-index: 20;
     }
     #stick {
       width: 112px; height: 112px; border-radius: 50%; position: relative; pointer-events: auto;
       background: rgba(15, 23, 42, 0.82); border: 2px solid rgba(148, 163, 184, 0.55);
-      touch-action: none; flex-shrink: 0; z-index: 16;
+      touch-action: none; flex-shrink: 0; z-index: 21;
     }
     #knob {
       width: 44px; height: 44px; border-radius: 50%; position: absolute;
@@ -69,7 +72,7 @@
     }
     .controls {
       display: grid; grid-template-columns: repeat(2, minmax(0, auto)); gap: 6px;
-      align-items: end; justify-content: end; pointer-events: auto; position: relative; z-index: 20;
+      align-items: end; justify-content: end; pointer-events: auto; position: relative; z-index: 25;
     }
     .btn {
       padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.45);
@@ -93,15 +96,15 @@
       #guide-hint { top: 8px; font-size: 11px; }
     }
     #toast {
-      position: fixed; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 9;
+      position: fixed; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 26;
       background: rgba(2, 6, 23, 0.96); border: 1px solid rgba(250, 204, 21, 0.6);
       color: #fef08a; padding: 7px 13px; border-radius: 10px; font-size: 12px;
       opacity: 0; transition: opacity 0.2s; pointer-events: none; text-align: center; max-width: 90vw;
     }
     .overlay {
-      position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+      position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center;
-      background: #05070d;
+      background: #05070d; pointer-events: auto;
     }
     .briefing {
       max-width: 440px; padding: 12px 14px; border-radius: 12px;
@@ -111,35 +114,9 @@
     .briefing-title { font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
     .hidden { display: none !important; }
     .diff-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 460px; }
-    /* Stabilization: safe mobile controls and readable menus. */
-    .overlay { overflow-y: auto; justify-content: safe center; padding: 14px; }
-    .panel { min-width: 0; overflow-wrap: anywhere; }
-    #knob { left: 50%; top: 50%; margin-left: -22px; margin-top: -22px; }
-    .controls { max-width: calc(100vw - 140px); }
-    .controls .btn { white-space: normal; min-height: 38px; }
-    #guide-hint { top: 126px; max-width: 90vw; }
-    #hide-badge { top: 98px; max-width: 92vw; text-align: center; }
-    .control-help { max-width: 460px; font-size: 12px; color: #b0bfd5; margin: 0; line-height: 1.4; }
-    @media (max-width: 480px) {
-      #minimap { width: 132px; height: 106px; }
-      .panel { max-width: calc(100vw - 162px); }
-      .bar { width: min(112px, 100%); }
-      #stick { width: 100px; height: 100px; }
-      #knob { width: 40px; height: 40px; margin-left: -20px; margin-top: -20px; }
-      .controls { max-width: calc(100vw - 128px); }
-      .controls .btn { padding: 7px; font-size: 11px; }
-    }
-    @media (orientation: landscape) and (max-height: 520px) {
-      #knob { margin-left: -19px; margin-top: -19px; }
-      .overlay { gap: 6px; padding: 8px; }
-      .overlay h1 { font-size: 23px !important; }
-      .briefing { font-size: 12px; padding: 6px 10px; }
-      .diff-grid { max-width: 650px; }
-      #guide-hint { top: 10px; max-width: calc(100vw - 350px); }
-      #hide-badge { top: 38px; }
-    }
+    #mode-badge { font-size: 12px; color: #93c5fd; font-weight: 600; }
     #err {
-      position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 40;
+      position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 50;
       background: rgba(127, 29, 29, 0.95); color: #fecaca; padding: 7px 10px;
       border-radius: 8px; font-size: 12px; display: none; pointer-events: none;
     }
@@ -156,14 +133,14 @@
 
   <div id="menu" class="overlay">
     <h1 style="margin:0; font-size:28px;">Night Shift 3D</h1>
+    <div id="mode-badge">Выбран режим: Нормальный (3 предохранителя)</div>
     <div class="briefing">
       <div class="briefing-title">Задача смены</div>
       Вы — охранник, запертый в тёмном комплексе. Ищите в тумбочках ключи, батарейки и предохранители, выключайте фонарик для скрытности и прячьтесь в шкафчиках от босса. Остерегайтесь фейк-босса — он лишь сбивает с толку. Соберите нужное число предохранителей и бегите к <strong>EXIT</strong>.
     </div>
     <p style="margin:0; max-width:440px; opacity:.86; font-size:14px;">
-      WASD / ↑↓ — движение, ←→ или мышь — обзор, E — действие, L — фонарик, V — камера, Esc — меню.
+      Открытый план, жёлтые двери, тумбочки с лутом, шкафчики для укрытия от босса, скрытность в темноте и Fake boss.
     </p>
-    <p class="control-help">На телефоне: джойстик слева, поворот камеры движением пальца по экрану.</p>
     <div class="diff-grid" id="diffs">
       <button type="button" class="btn" data-d="practice">Практика (3, без босса)</button>
       <button type="button" class="btn" data-d="easy">Лёгкий (3)</button>
@@ -178,7 +155,6 @@
     <h2 id="end-title" style="margin:0; font-size:26px;"></h2>
     <p id="end-sub" style="margin:0; max-width:400px; opacity:.88;"></p>
     <button type="button" class="btn primary" id="retry-btn">Играть снова</button>
-    <button type="button" class="btn" id="end-menu-btn">Главное меню</button>
   </div>
 
   <div id="hud">
@@ -206,18 +182,19 @@
 
   <script>
     const errBox = document.getElementById('err');
-    window.addEventListener('error', (e) => {
+    function showErr(msg) {
       errBox.style.display = 'block';
-      errBox.textContent = `Ошибка: ${e.message || 'скрипт'} (строка ${e.lineno || '?'})`;
+      errBox.textContent = msg;
+    }
+    window.addEventListener('error', (e) => {
+      showErr(`Ошибка: ${e.message || 'скрипт'} (строка ${e.lineno || '?'})`);
     });
-  </script>
-  <script>
-    'use strict';
+
     let actx = null;
     function snd(freq, dur, type = 'sine', vol = 0.05) {
       try {
         if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-        if (actx.state === 'suspended') actx.resume();
+        if (actx.state === 'suspended') actx.resume().catch(() => {});
         const o = actx.createOscillator();
         const g = actx.createGain();
         o.type = type;
@@ -269,14 +246,19 @@
     ];
 
     let selectedDiff = 'normal';
-    document.querySelectorAll('#diffs .btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#diffs .btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedDiff = btn.dataset.d;
-        snd(520, 0.05, 'triangle', 0.03);
+    const modeBadge = document.getElementById('mode-badge');
+
+    function setDifficulty(diffKey) {
+      const key = DIFFS[diffKey] ? diffKey : 'normal';
+      selectedDiff = key;
+      const cfg = DIFFS[key];
+      document.querySelectorAll('#diffs .btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.d === key);
       });
-    });
+      const extra = cfg.monster ? `${cfg.fuses} предохранителей` : `${cfg.fuses} предохранителя, без босса`;
+      modeBadge.textContent = `Выбран режим: ${cfg.name} (${extra})`;
+      snd(520, 0.05, 'triangle', 0.03);
+    }
 
     const canvas = document.getElementById('view');
     const ctx = canvas.getContext('2d');
@@ -341,176 +323,142 @@
       const r = 0.16;
       for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
         const c = map[Math.floor(py)]?.[Math.floor(px)];
-        if (c !== 0) return true;
+        if (c === undefined || c === 1 || c === 2 || c === 3 || c === 5 || c === 6 || c === 7 || c === 8) return true;
       }
       return false;
     }
 
-    const DIRECTIONS = [[1,0],[-1,0],[0,1],[0,-1]];
-    function routesFrom(x, y, passable) {
-      const sx=Math.floor(x), sy=Math.floor(y), start=`${sx},${sy}`;
-      const queue=[[sx,sy]], parent=new Map([[start,null]]), distance=new Map([[start,0]]);
-      for (let i=0;i<queue.length;i++) {
-        const [cx,cy]=queue[i], key=`${cx},${cy}`;
-        for (const [dx,dy] of DIRECTIONS) {
-          const nx=cx+dx, ny=cy+dy, next=`${nx},${ny}`;
-          if (parent.has(next) || !passable(map[ny]?.[nx])) continue;
-          parent.set(next,key); distance.set(next,distance.get(key)+1); queue.push([nx,ny]);
+    function setupWorld(fusesNeed) {
+      map = BASE_MAP.map((r) => r.slice());
+      cabinets = new Map();
+      batteries = [];
+      floorFuses = [];
+
+      const cabCoords = [];
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          if (map[y][x] === 6) {
+            const key = `${x},${y}`;
+            cabCoords.push(key);
+            cabinets.set(key, { loot: 'empty', opened: false });
+          }
         }
       }
-      return {start,parent,distance};
-    }
-    function nextWaypoint(routes, goal) {
-      if (!routes.parent.has(goal) || goal===routes.start) return null;
-      let step=goal;
-      while (routes.parent.get(step)!==routes.start) step=routes.parent.get(step);
-      const [x,y]=step.split(',').map(Number);
-      return {x:x+0.5,y:y+0.5,cell:map[y][x]};
-    }
-    function nearestFree(x,y) {
-      let best=null,bestD=Infinity;
-      for (let cy=1;cy<map.length-1;cy++) for (let cx=1;cx<map[cy].length-1;cx++) {
-        if (map[cy][cx]!==0) continue;
-        const d=Math.hypot(cx+0.5-x,cy+0.5-y);
-        if (d<bestD) {bestD=d;best={x:cx+0.5,y:cy+0.5};}
+
+      shuffle(cabCoords);
+      const pool = [];
+      for (let i = 0; i < fusesNeed; i++) pool.push('fuse');
+      pool.push('key_server', 'key_storage', 'key_armory', 'bat', 'bat', 'boost');
+
+      for (let i = 0; i < pool.length && i < cabCoords.length; i++) {
+        cabinets.get(cabCoords[i]).loot = pool[i];
       }
-      return best || {x:3.5,y:3.5};
-    }
-    function setupWorld(fusesNeed) {
-      map = BASE_MAP.map(r => r.slice());
-      cabinets = new Map(); batteries = []; floorFuses = [];
-      const coords=[];
-      for (let y=0;y<map.length;y++) for (let x=0;x<map[y].length;x++) {
-        if (map[y][x]===6) {const key=`${x},${y}`; coords.push(key); cabinets.set(key,{loot:'empty',opened:false});}
+
+      const extraFuses = Math.max(0, fusesNeed - cabCoords.length);
+      const fuseSpots = [[11.0, 6.0], [18.5, 2.5], [3.5, 14.0], [19.5, 14.0]];
+      for (let i = 0; i < extraFuses && i < fuseSpots.length; i++) {
+        floorFuses.push({ x: fuseSpots[i][0], y: fuseSpots[i][1], taken: false });
       }
-      shuffle(coords);
-      // Place all three keys where ordinary doors suffice; never lock a key behind its own door.
-      const reachable=routesFrom(3.5,3.0,c=>c===0||c===5).distance;
-      const accessible=coords.filter(key=>{
-        const [x,y]=key.split(',').map(Number);
-        return DIRECTIONS.some(([dx,dy])=>reachable.has(`${x+dx},${y+dy}`));
-      });
-      for (const item of ['key_server','key_storage','key_armory']) {
-        const key=accessible.shift();
-        if (!key) throw new Error('Нет доступной тумбочки для ключа');
-        cabinets.get(key).loot=item;
-      }
-      const free=coords.filter(key=>cabinets.get(key).loot==='empty');
-      const fuseSpots=[[11.0,6.0],[18.5,2.5],[3.5,14.0],[19.5,14.0],[7.5,8.5],[9.5,12.5],[15.5,4.5]];
-      for (let i=0;i<fusesNeed;i++) {
-        const key=free.shift();
-        if (key) cabinets.get(key).loot='fuse';
-        else { const pt=nearestFree(...fuseSpots[i%fuseSpots.length]); floorFuses.push({...pt,taken:false}); }
-      }
-      for (const item of ['bat','bat','boost']) { const key=free.shift(); if (key) cabinets.get(key).loot=item; }
-      const batSpots=[[5,2],[11,4],[18,3],[4,13],[11,12],[18,13],[7,8],[15,8]];
-      for (const point of batSpots) {
-        const pt=nearestFree(...point);
-        if (!batteries.some(b=>b.x===pt.x&&b.y===pt.y)) batteries.push({...pt,taken:false});
+
+      const batSpots = [
+        [5.0, 2.0], [11.0, 4.0], [18.0, 3.0], [4.0, 13.0],
+        [11.0, 12.0], [18.0, 13.0], [7.0, 8.0], [15.0, 8.0]
+      ];
+      for (const [bx, by] of batSpots) {
+        batteries.push({ x: bx, y: by, taken: false });
       }
     }
 
     function updateCamButton() {
-      document.getElementById('cam-btn').textContent = state.thirdPerson ? 'Камера: 3-е' : 'Камера: 1-е';
-      document.getElementById('cam-btn').classList.toggle('active', state.thirdPerson);
+      const btn = document.getElementById('cam-btn');
+      btn.textContent = state.thirdPerson ? 'Камера: 3-е' : 'Камера: 1-е';
+      btn.classList.toggle('active', state.thirdPerson);
+    }
+
+    function showMenu() {
+      state.running = false;
+      state.hidden = false;
+      document.getElementById('hide-badge').style.display = 'none';
+      document.getElementById('guide-hint').style.display = 'none';
+      document.getElementById('hud').style.display = 'none';
+      const menu = document.getElementById('menu');
+      menu.classList.remove('hidden');
+      menu.style.display = 'flex';
+      document.getElementById('end').classList.add('hidden');
     }
 
     function startGame() {
-      const cfg = DIFFS[selectedDiff];
-      setupWorld(cfg.fuses);
-      exitUnlocked = false;
-      fakeFlash = 0;
-      state.running = true;
-      state.hidden = false;
-      state.hideReturnPos = null;
-      document.getElementById('hide-badge').style.display = 'none';
-      document.getElementById('guide-hint').style.display = 'block';
-      state.fuses = 0;
-      state.fusesNeed = cfg.fuses;
-      state.keys.clear();
-      state.battery = 100;
-      state.torchOn = true;
-      state.boostTimer = 0;
-      state.stepAcc = 0;
-      state.bobPhase = 0;
-      resetInputs();
-      clearEffects();
-      guideCache = null;
+      try {
+        const cfg = DIFFS[selectedDiff] || DIFFS.normal;
+        setupWorld(cfg.fuses);
+        exitUnlocked = false;
+        fakeFlash = 0;
+        state.running = true;
+        state.hidden = false;
+        state.hideReturnPos = null;
+        document.getElementById('hide-badge').style.display = 'none';
+        document.getElementById('guide-hint').style.display = 'block';
+        state.fuses = 0;
+        state.fusesNeed = cfg.fuses;
+        state.keys.clear();
+        state.battery = 100;
+        state.torchOn = true;
+        state.boostTimer = 0;
+        state.stepAcc = 0;
+        state.bobPhase = 0;
 
-      let sx = 3.5, sy = 3.0;
-      if (isBlocked(sx, sy)) {
-        for (let y = 1; y < map.length - 1; y++) {
-          for (let x = 1; x < map[y].length - 1; x++) {
-            if (!isBlocked(x + 0.5, y + 0.5)) { sx = x + 0.5; sy = y + 0.5; break; }
+        let sx = 3.5, sy = 3.0;
+        if (isBlocked(sx, sy)) {
+          for (let y = 1; y < map.length - 1; y++) {
+            for (let x = 1; x < map[y].length - 1; x++) {
+              if (!isBlocked(x + 0.5, y + 0.5)) { sx = x + 0.5; sy = y + 0.5; break; }
+            }
+            if (!isBlocked(sx, sy)) break;
           }
-          if (!isBlocked(sx, sy)) break;
         }
-      }
-      state.player = { x: sx, y: sy, angle: 0, targetAngle: 0, vx: 0, vy: 0 };
-      state.monster = { ...nearestFree(15,13), active: cfg.monster, wanderAngle: 0, wanderTimer: 0, memory:0, lastSeen:null, pathTimer:0, waypoint:null };
-      state.fakeBoss = { ...nearestFree(11,8), active: cfg.fake, cooldown: 0, dirAngle: Math.random() * Math.PI * 2 };
+        state.player = { x: sx, y: sy, angle: 0, targetAngle: 0, vx: 0, vy: 0 };
+        state.monster = { x: 15.0, y: 13.0, active: cfg.monster, wanderAngle: 0, wanderTimer: 0 };
+        state.fakeBoss = { x: 11.0, y: 8.0, active: cfg.fake, cooldown: 0, dirAngle: Math.random() * Math.PI * 2 };
 
-      document.getElementById('menu').classList.add('hidden');
-      document.getElementById('end').classList.add('hidden');
-      document.getElementById('hud').style.display = 'flex';
-      resize();
-      document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
-      updateCamButton();
-      snd(240, 0.16, 'triangle', 0.06);
-      toast(`${cfg.name}: следуй за стрелкой подсказки, прячься в шкафах.`);
+        const menu = document.getElementById('menu');
+        menu.classList.add('hidden');
+        menu.style.display = 'none';
+        const end = document.getElementById('end');
+        end.classList.add('hidden');
+        end.style.display = 'none';
+        document.getElementById('hud').style.display = 'flex';
+        resize();
+        document.getElementById('torch-btn').textContent = 'Фонарик: ВКЛ';
+        updateCamButton();
+        snd(240, 0.16, 'triangle', 0.06);
+        toast(`${cfg.name}: следуй за стрелкой подсказки, прячься в шкафах.`);
+      } catch (err) {
+        showErr(`Ошибка старта: ${err && err.message ? err.message : err}`);
+      }
     }
 
     function endGame(win, reason) {
       state.running = false;
       state.hidden = false;
-      state.hideReturnPos = null;
-      resetInputs();
-      clearEffects();
       document.getElementById('hide-badge').style.display = 'none';
       document.getElementById('guide-hint').style.display = 'none';
       document.getElementById('hud').style.display = 'none';
       document.getElementById('end-title').textContent = win ? 'Побег успешен!' : 'Смена прервана';
       document.getElementById('end-sub').textContent = reason;
-      document.getElementById('end').classList.remove('hidden');
+      const end = document.getElementById('end');
+      end.classList.remove('hidden');
+      end.style.display = 'flex';
       snd(win ? 540 : 120, 0.35, win ? 'triangle' : 'sawtooth', 0.07);
     }
 
-    document.getElementById('start-btn').addEventListener('click', startGame);
-    document.getElementById('retry-btn').addEventListener('click', startGame);
-    function clearEffects() {
-      fakeFlash = 0;
-      document.getElementById('fake-flash').style.opacity = '0';
-      document.getElementById('danger').style.opacity = '0';
-      clearTimeout(toastTimer);
-      document.getElementById('toast').style.opacity = '0';
-    }
-
-    function returnToMenu() {
-      state.running = false;
-      state.hidden = false;
-      state.hideReturnPos = null;
-      resetInputs();
-      clearEffects();
-      document.getElementById('hide-badge').style.display = 'none';
-      document.getElementById('guide-hint').style.display = 'none';
-      document.getElementById('hud').style.display = 'none';
-      document.getElementById('end').classList.add('hidden');
-      document.getElementById('menu').classList.remove('hidden');
-    }
-    document.getElementById('menu-btn').addEventListener('click', returnToMenu);
-    document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-
     function toggleCamera() {
-      if (!state.running) return;
       state.thirdPerson = !state.thirdPerson;
       updateCamButton();
       snd(480, 0.07, 'triangle', 0.04);
       toast(state.thirdPerson ? 'Включён вид от 3-го лица.' : 'Включён вид от 1-го лица.');
     }
-    document.getElementById('cam-btn').addEventListener('click', toggleCamera);
 
     function toggleTorch() {
-      if (!state.running) return;
       if (state.battery <= 0 && !state.torchOn) {
         toast('Батарея села! Подбери батарейку или обыщи тумбочку.');
         return;
@@ -520,36 +468,28 @@
       document.getElementById('torch-btn').textContent = state.torchOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ';
       toast(state.torchOn ? 'Фонарик включён — босс видит тебя лучше.' : 'Фонарик выключен — босс видит плохо.');
     }
-    document.getElementById('torch-btn').addEventListener('click', toggleTorch);
-
-    // A solid cell blocks movement and line of sight. The target cell itself is allowed.
-    function lineClear(ax, ay, bx, by, allowedCell = null) {
-      const dist = Math.hypot(bx - ax, by - ay);
-      const steps = Math.max(1, Math.ceil(dist / 0.05));
-      for (let i = 1; i <= steps; i++) {
-        const x = Math.floor(ax + (bx - ax) * i / steps);
-        const y = Math.floor(ay + (by - ay) * i / steps);
-        if (allowedCell && x === allowedCell.x && y === allowedCell.y) continue;
-        if (map[y]?.[x] !== 0) return false;
-      }
-      return true;
-    }
 
     function findTargetObject() {
       const p = state.player;
-      let best = null, bestScore = Infinity;
-      for (let y = Math.floor(p.y) - 2; y <= Math.floor(p.y) + 2; y++) {
-        for (let x = Math.floor(p.x) - 2; x <= Math.floor(p.x) + 2; x++) {
-          const cell = map[y]?.[x];
-          if (![2, 3, 4, 5, 6, 7, 8].includes(cell)) continue;
-          const dx = x + 0.5 - p.x, dy = y + 0.5 - p.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist > 1.85 || !lineClear(p.x, p.y, x + 0.5, y + 0.5, { x, y })) continue;
-          const facing = (dx * Math.cos(p.angle) + dy * Math.sin(p.angle)) / Math.max(dist, 0.01);
-          if (facing < 0.05 && dist > 1.05) continue;
-          const opened = cell === 6 && cabinets.get(`${x},${y}`)?.opened;
-          const score = dist + (1 - facing) * 0.7 + (opened ? 1.2 : 0);
-          if (score < bestScore) { bestScore = score; best = { x, y, cell }; }
+      const cos = Math.cos(p.angle), sin = Math.sin(p.angle);
+      for (let d = 0.25; d <= 2.35; d += 0.15) {
+        const tx = Math.floor(p.x + cos * d);
+        const ty = Math.floor(p.y + sin * d);
+        const cell = map[ty]?.[tx];
+        if (cell === 6 || cell === 5 || cell === 2 || cell === 3 || cell === 7 || cell === 4 || cell === 8) {
+          return { x: tx, y: ty, cell };
+        }
+      }
+      let best = null, bestDist = Infinity;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = Math.floor(p.x) + dx;
+          const ty = Math.floor(p.y) + dy;
+          const cell = map[ty]?.[tx];
+          if (cell === 6 || cell === 5 || cell === 2 || cell === 3 || cell === 7 || cell === 4 || cell === 8) {
+            const dist = Math.hypot((tx + 0.5) - p.x, (ty + 0.5) - p.y);
+            if (dist < bestDist) { bestDist = dist; best = { x: tx, y: ty, cell }; }
+          }
         }
       }
       return best;
@@ -564,28 +504,19 @@
         return;
       }
       const target = findTargetObject();
-      if (!target) {
-        btn.textContent = 'Действие';
-        return;
-      }
-      if (!(target.cell === 6 && cabinets.get(`${target.x},${target.y}`)?.opened)) btn.classList.add('hint-glow');
-      if (target.cell === 8) {
-        btn.textContent = 'В шкаф';
-      } else if (target.cell === 6) {
+      if (!target) { btn.textContent = 'Действие'; return; }
+      btn.classList.add('hint-glow');
+      if (target.cell === 8) btn.textContent = 'В шкаф';
+      else if (target.cell === 6) {
         const cab = cabinets.get(`${target.x},${target.y}`);
         btn.textContent = cab?.opened ? 'Обыскано' : 'Тумбочка';
-      } else if (target.cell === 5) {
-        btn.textContent = 'Дверь';
-      } else if (target.cell === 2 || target.cell === 3 || target.cell === 7) {
-        btn.textContent = 'Заперто';
-      } else if (target.cell === 4) {
-        btn.textContent = 'EXIT';
-      }
+      } else if (target.cell === 5) btn.textContent = 'Дверь';
+      else if (target.cell === 2 || target.cell === 3 || target.cell === 7) btn.textContent = 'Заперто';
+      else if (target.cell === 4) btn.textContent = 'EXIT';
     }
 
     function collectFuse() {
       state.fuses++;
-      guideCache = null;
       snd(580, 0.14, 'triangle', 0.06);
       if (state.fuses >= state.fusesNeed && !exitUnlocked) {
         exitUnlocked = true;
@@ -596,13 +527,11 @@
     }
 
     function interact() {
-      if (!state.running) return;
       if (state.hidden) {
         state.hidden = false;
         if (state.hideReturnPos) {
           state.player.x = state.hideReturnPos.x;
           state.player.y = state.hideReturnPos.y;
-          state.hideReturnPos = null;
         }
         document.getElementById('hide-badge').style.display = 'none';
         snd(340, 0.12, 'triangle', 0.05);
@@ -610,236 +539,146 @@
         updateActionButtonLabel();
         return;
       }
-
       const target = findTargetObject();
-      if (!target) {
-        toast('Подойди ближе к двери, тумбочке, шкафу или EXIT.');
-        return;
-      }
+      if (!target) { toast('Подойди ближе к двери, тумбочке, шкафу или EXIT.'); return; }
       const { x: tx, y: ty, cell } = target;
-
       if (cell === 8) {
         state.hidden = true;
         state.hideReturnPos = { x: state.player.x, y: state.player.y };
-        state.player.x = tx + 0.5;
-        state.player.y = ty + 0.5;
-        state.player.vx = 0;
-        state.player.vy = 0;
+        state.player.x = tx + 0.5; state.player.y = ty + 0.5; state.player.vx = 0; state.player.vy = 0;
         document.getElementById('hide-badge').style.display = 'block';
         snd(180, 0.16, 'triangle', 0.05);
         toast('Ты спрятался от монстра в шкафу!');
         updateActionButtonLabel();
         return;
       }
-
       if (cell === 6) {
         const cab = cabinets.get(`${tx},${ty}`);
         if (!cab) return;
-        if (cab.opened) {
-          toast('Тумбочка уже обыскана.');
-          return;
-        }
+        if (cab.opened) { toast('Тумбочка уже обыскана.'); return; }
         cab.opened = true;
-        guideCache = null;
-        if (cab.loot === 'key_server') {
-          state.keys.add('server');
-          snd(620, 0.14, 'triangle', 0.06);
-          toast('В тумбочке: Ключ от Серверной!');
-        } else if (cab.loot === 'key_storage') {
-          state.keys.add('storage');
-          snd(620, 0.14, 'triangle', 0.06);
-          toast('В тумбочке: Ключ от Склада №2!');
-        } else if (cab.loot === 'key_armory') {
-          state.keys.add('armory');
-          snd(620, 0.14, 'triangle', 0.06);
-          toast('В тумбочке: Ключ от Оружейной!');
-        } else if (cab.loot === 'fuse') {
-          collectFuse();
-        } else if (cab.loot === 'bat') {
-          state.battery = Math.min(100, state.battery + 45);
-          snd(700, 0.12, 'sine', 0.05);
-          toast('В тумбочке: Батарейка (+45% фонарика)!');
-        } else if (cab.loot === 'boost') {
-          state.boostTimer = 5.0;
-          snd(820, 0.14, 'triangle', 0.05);
-          toast('В тумбочке: Адреналин (ускорение на 5 сек)!');
-        } else {
-          snd(200, 0.09, 'sine', 0.04);
-          toast('В тумбочке пусто.');
-        }
+        if (cab.loot === 'key_server') { state.keys.add('server'); snd(620, 0.14, 'triangle', 0.06); toast('В тумбочке: Ключ от Серверной!'); }
+        else if (cab.loot === 'key_storage') { state.keys.add('storage'); snd(620, 0.14, 'triangle', 0.06); toast('В тумбочке: Ключ от Склада №2!'); }
+        else if (cab.loot === 'key_armory') { state.keys.add('armory'); snd(620, 0.14, 'triangle', 0.06); toast('В тумбочке: Ключ от Оружейной!'); }
+        else if (cab.loot === 'fuse') collectFuse();
+        else if (cab.loot === 'bat') { state.battery = Math.min(100, state.battery + 45); snd(700, 0.12, 'sine', 0.05); toast('В тумбочке: Батарейка (+45% фонарика)!'); }
+        else if (cab.loot === 'boost') { state.boostTimer = 5.0; snd(820, 0.14, 'triangle', 0.05); toast('В тумбочке: Адреналин (ускорение на 5 сек)!'); }
+        else { snd(200, 0.09, 'sine', 0.04); toast('В тумбочке пусто.'); }
         updateActionButtonLabel();
         return;
       }
-
-      if (cell === 5) {
-        map[ty][tx] = 0;
-        guideCache = null;
-        snd(380, 0.12, 'triangle', 0.05);
-        toast('Дверь открыта.');
-        updateActionButtonLabel();
-        return;
-      }
-      if (cell === 2) {
-        if (state.keys.has('server')) {
-          map[ty][tx] = 0;
-        guideCache = null;
-          snd(460, 0.18, 'triangle', 0.06);
-          toast('Запертая дверь в Серверную открыта!');
-        } else {
-          toast('Дверь заперта: нужен ключ от Серверной.');
-        }
-        return;
-      }
-      if (cell === 3) {
-        if (state.keys.has('storage')) {
-          map[ty][tx] = 0;
-        guideCache = null;
-          snd(460, 0.18, 'triangle', 0.06);
-          toast('Запертая дверь в Склад №2 открыта!');
-        } else {
-          toast('Дверь заперта: нужен ключ от Склада №2.');
-        }
-        return;
-      }
-      if (cell === 7) {
-        if (state.keys.has('armory')) {
-          map[ty][tx] = 0;
-        guideCache = null;
-          snd(460, 0.18, 'triangle', 0.06);
-          toast('Запертая дверь в Оружейную открыта!');
-        } else {
-          toast('Дверь заперта: нужен ключ от Оружейной.');
-        }
-        return;
-      }
+      if (cell === 5) { map[ty][tx] = 0; snd(380, 0.12, 'triangle', 0.05); toast('Дверь открыта.'); updateActionButtonLabel(); return; }
+      if (cell === 2) { if (state.keys.has('server')) { map[ty][tx] = 0; snd(460, 0.18, 'triangle', 0.06); toast('Запертая дверь в Серверную открыта!'); } else toast('Дверь заперта: нужен ключ от Серверной.'); return; }
+      if (cell === 3) { if (state.keys.has('storage')) { map[ty][tx] = 0; snd(460, 0.18, 'triangle', 0.06); toast('Запертая дверь в Склад №2 открыта!'); } else toast('Дверь заперта: нужен ключ от Склада №2.'); return; }
+      if (cell === 7) { if (state.keys.has('armory')) { map[ty][tx] = 0; snd(460, 0.18, 'triangle', 0.06); toast('Запертая дверь в Оружейную открыта!'); } else toast('Дверь заперта: нужен ключ от Оружейной.'); return; }
       if (cell === 4) {
-        if (exitUnlocked && state.fuses >= state.fusesNeed) {
-          endGame(true, `Собрано ${state.fusesNeed}/${state.fusesNeed} предохранителей. Ты сбежал!`);
-        } else {
-          toast(`EXIT закрыт: предохранителей ${state.fuses}/${state.fusesNeed}.`);
-        }
+        if (state.fuses >= state.fusesNeed) endGame(true, `Собрано ${state.fusesNeed}/${state.fusesNeed} предохранителей. Ты сбежал!`);
+        else toast(`EXIT закрыт: предохранителей ${state.fuses}/${state.fusesNeed}.`);
       }
     }
-    document.getElementById('act-btn').addEventListener('click', interact);
+
+    let lastHandledTime = 0;
+    function handleUiAction(btn) {
+      const now = performance.now();
+      if (now - lastHandledTime < 140) return;
+      lastHandledTime = now;
+      if (btn.dataset.d) { setDifficulty(btn.dataset.d); return; }
+      if (btn.id === 'start-btn' || btn.id === 'retry-btn') { startGame(); return; }
+      if (btn.id === 'menu-btn') { showMenu(); return; }
+      if (btn.id === 'cam-btn') { toggleCamera(); return; }
+      if (btn.id === 'torch-btn') { toggleTorch(); return; }
+      if (btn.id === 'act-btn') { interact(); return; }
+    }
+
+    for (const rootId of ['menu', 'end', 'hud']) {
+      const root = document.getElementById(rootId);
+      root.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        e.stopPropagation();
+        handleUiAction(btn);
+      });
+    }
 
     const stick = document.getElementById('stick');
     const knob = document.getElementById('knob');
+    let stickTouchId = null, stickMouseDown = false;
     const moveVec = { x: 0, y: 0 };
-    const keysDown = new Set();
-    let stickPointer = null, lookPointer = null, lastX = 0;
 
     function updateStickFromClient(clientX, clientY) {
       const r = stick.getBoundingClientRect();
-      const dx = clientX - (r.left + r.width / 2), dy = clientY - (r.top + r.height / 2);
-      const radius = Math.max(1, (r.width - knob.offsetWidth) / 2 - 3);
+      const dx = clientX - (r.left + r.width / 2);
+      const dy = clientY - (r.top + r.height / 2);
+      const maxR = r.width / 2 - 20;
       const len = Math.hypot(dx, dy);
-      const scale = len ? Math.min(1, radius / len) : 0;
-      const nx = dx * scale, ny = dy * scale;
+      if (len < 1) { knob.style.transform = 'translate(0,0)'; moveVec.x = 0; moveVec.y = 0; return; }
+      const c = Math.min(len, maxR);
+      const nx = (dx / len) * c, ny = (dy / len) * c;
       knob.style.transform = `translate(${nx}px, ${ny}px)`;
-      moveVec.x = nx / radius; moveVec.y = ny / radius;
+      moveVec.x = nx / maxR; moveVec.y = ny / maxR;
     }
 
-    function resetStick() {
-      const id = stickPointer;
-      stickPointer = null;
-      if (id !== null && stick.hasPointerCapture(id)) stick.releasePointerCapture(id);
-      moveVec.x = moveVec.y = 0;
-      knob.style.transform = 'translate(0,0)';
-    }
-    function resetLook() {
-      const id = lookPointer;
-      lookPointer = null;
-      if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-    }
-    function resetInputs() {
-      keysDown.clear(); resetStick(); resetLook();
-      state.player.vx = state.player.vy = 0;
-    }
-    stick.addEventListener('pointerdown', e => {
-      if (!state.running || stickPointer !== null || e.button !== 0) return;
-      e.preventDefault(); stickPointer = e.pointerId;
-      stick.setPointerCapture(e.pointerId); updateStickFromClient(e.clientX, e.clientY);
-    });
-    stick.addEventListener('pointermove', e => {
-      if (e.pointerId === stickPointer) updateStickFromClient(e.clientX, e.clientY);
-    });
-    for (const event of ['pointerup','pointercancel','lostpointercapture'])
-      stick.addEventListener(event, e => { if (e.pointerId === stickPointer) resetStick(); });
-    canvas.addEventListener('pointerdown', e => {
-      if (!state.running || lookPointer !== null || e.button !== 0) return;
-      lookPointer = e.pointerId; lastX = e.clientX; canvas.setPointerCapture(e.pointerId);
-    });
-    canvas.addEventListener('pointermove', e => {
-      if (e.pointerId !== lookPointer) return;
-      if (!state.hidden) state.player.targetAngle += (e.clientX - lastX) * 0.0065;
-      lastX = e.clientX;
-    });
-    for (const event of ['pointerup','pointercancel','lostpointercapture'])
-      canvas.addEventListener(event, e => { if (e.pointerId === lookPointer) resetLook(); });
-    window.addEventListener('blur', resetInputs);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) resetInputs(); });
-    const physicalKeys = { KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', KeyE:'e', KeyF:'f', KeyL:'l', KeyV:'v' };
-    const keyOf = e => physicalKeys[e.code] || e.key.toLowerCase();
-    addEventListener('keydown', e => {
-      const k = keyOf(e);
-      if (!state.running) return;
-      if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','f','l','v','escape'].includes(k)) e.preventDefault();
+    function resetStick() { stickTouchId = null; stickMouseDown = false; moveVec.x = 0; moveVec.y = 0; knob.style.transform = 'translate(0,0)'; }
+
+    stick.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); const t = e.changedTouches[0]; if (!t) return; stickTouchId = t.identifier; updateStickFromClient(t.clientX, t.clientY); }, { passive: false });
+    stick.addEventListener('touchmove', (e) => { e.preventDefault(); e.stopPropagation(); for (const t of e.changedTouches) if (t.identifier === stickTouchId) { updateStickFromClient(t.clientX, t.clientY); break; } }, { passive: false });
+    stick.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === stickTouchId) { resetStick(); break; } }, { passive: false });
+    stick.addEventListener('touchcancel', resetStick, { passive: false });
+    stick.addEventListener('mousedown', (e) => { e.stopPropagation(); stickMouseDown = true; updateStickFromClient(e.clientX, e.clientY); });
+    window.addEventListener('mousemove', (e) => { if (stickMouseDown) updateStickFromClient(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', () => { if (stickMouseDown) resetStick(); });
+
+    let lookTouchId = null, lookMouseDown = false, lastX = 0;
+    canvas.addEventListener('touchstart', (e) => { if (lookTouchId !== null) return; const t = e.changedTouches[0]; if (!t) return; lookTouchId = t.identifier; lastX = t.clientX; }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (t.identifier === lookTouchId) { state.player.targetAngle += (t.clientX - lastX) * 0.0065; lastX = t.clientX; break; } }, { passive: true });
+    canvas.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === lookTouchId) { lookTouchId = null; break; } }, { passive: true });
+    canvas.addEventListener('touchcancel', () => { lookTouchId = null; }, { passive: true });
+    canvas.addEventListener('mousedown', (e) => { lookMouseDown = true; lastX = e.clientX; });
+    window.addEventListener('mousemove', (e) => { if (!lookMouseDown) return; state.player.targetAngle += (e.clientX - lastX) * 0.0065; lastX = e.clientX; });
+    window.addEventListener('mouseup', () => { lookMouseDown = false; });
+    window.addEventListener('blur', () => { resetStick(); lookTouchId = null; lookMouseDown = false; });
+
+    const keysDown = new Set();
+    addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
       keysDown.add(k);
-      if (e.repeat) return;
-      if (k === 'escape') returnToMenu();
-      else if (k === 'e' || k === 'f') interact();
-      else if (k === 'l') toggleTorch();
-      else if (k === 'v') toggleCamera();
+      if (!state.running) return;
+      if (k === 'e' || k === 'f') interact();
+      if (k === 'l') toggleTorch();
+      if (k === 'v') toggleCamera();
     });
-    addEventListener('keyup', e => keysDown.delete(keyOf(e)));
+    addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
 
     function currentRoom() {
       const x = state.player.x, y = state.player.y;
-      for (const r of ROOMS) {
-        if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r;
-      }
+      for (const r of ROOMS) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r;
       let best = ROOMS[0], bestD = Infinity;
-      for (const r of ROOMS) {
-        const d = Math.hypot(r.cx - x, r.cy - y);
-        if (d < bestD) { bestD = d; best = r; }
-      }
+      for (const r of ROOMS) { const d = Math.hypot(r.cx - x, r.cy - y); if (d < bestD) { bestD = d; best = r; } }
       return best;
     }
 
-    let guideCache=null, guideTime=0;
-    const guidePassable = c => c===0||c===5||(c===2&&state.keys.has('server'))||(c===3&&state.keys.has('storage'))||(c===7&&state.keys.has('armory'));
     function getGuideTarget() {
-      if (state.hidden) return null;
-      const now=performance.now();
-      if (guideCache && now-guideTime<200) return guideCache;
-      guideTime=now;
-      const p=state.player, routes=routesFrom(p.x,p.y,guidePassable);
-      let best=null,bestCost=Infinity;
-      function consider(x,y,label,action,adjacent) {
-        const cx=Math.floor(x),cy=Math.floor(y);
-        const goals=adjacent ? DIRECTIONS.map(([dx,dy])=>`${cx+dx},${cy+dy}`):[`${cx},${cy}`];
-        for (const goal of goals) {
-          if (!routes.distance.has(goal)) continue;
-          const cost=routes.distance.get(goal)+Math.hypot(x-p.x,y-p.y)*0.04;
-          if (cost<bestCost) {bestCost=cost;best={x,y,label,action,goal};}
+      const p = state.player;
+      if (state.fuses >= state.fusesNeed) return { x: 20.0, y: 8.0, label: 'К EXIT', action: 'Нажми Действие' };
+      let best = null, bestD = Infinity;
+      for (const f of floorFuses) { if (f.taken) continue; const d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bestD) { bestD = d; best = { x: f.x, y: f.y, label: 'Предохранитель', action: 'Подойди' }; } }
+      for (const [key, cab] of cabinets.entries()) {
+        if (cab.opened) continue;
+        if (cab.loot === 'fuse' || cab.loot.startsWith('key_')) {
+          const [cx, cy] = key.split(',').map(Number);
+          const d = Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y);
+          if (d < bestD) { bestD = d; best = { x: cx + 0.5, y: cy + 0.5, label: cab.loot === 'fuse' ? 'Тумбочка' : 'Ключ', action: 'Тумбочка' }; }
         }
       }
-      if (exitUnlocked) {
-        for (let y=0;y<map.length;y++) for(let x=0;x<map[y].length;x++) if(map[y][x]===4) consider(x+0.5,y+0.5,'К EXIT','Нажми E у выхода',true);
-      } else {
-        for (const f of floorFuses) if(!f.taken) consider(f.x,f.y,'Предохранитель','Подойди и забери',false);
-        for (const [key,cab] of cabinets) {
-          if(cab.opened||!(cab.loot==='fuse'||cab.loot.startsWith('key_'))) continue;
-          const [x,y]=key.split(',').map(Number);
-          consider(x+0.5,y+0.5,cab.loot==='fuse'?'Тумбочка (предохранитель)':'Тумбочка (ключ)','Нажми Действие',true);
+      if (!best) {
+        for (const [key, cab] of cabinets.entries()) {
+          if (cab.opened) continue;
+          const [cx, cy] = key.split(',').map(Number);
+          const d = Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y);
+          if (d < bestD) { bestD = d; best = { x: cx + 0.5, y: cy + 0.5, label: 'Тумбочка', action: 'Обыщи' }; }
         }
       }
-      if (!best) return guideCache=null;
-      const step=nextWaypoint(routes,best.goal);
-      if (step) {
-        guideCache={...best,...step,action:step.cell!==0?'Открой дверь':'Следуй по маршруту'};
-      } else guideCache=best;
-      return guideCache;
+      return best || { x: 20.0, y: 8.0, label: 'EXIT', action: 'Проверь' };
     }
 
     function arrowFromRelAngle(rel) {
@@ -855,38 +694,100 @@
       return '↓';
     }
 
+    function drawBossFigure(sx, top, size, kind, pulse) {
+      const isFake = kind === 'fake';
+      const bodyColor = isFake ? '#581c87' : '#3f0d12';
+      const accentColor = isFake ? '#c026d3' : '#991b1b';
+      const glowColor = isFake ? 'rgba(217,70,239,0.38)' : 'rgba(220,38,38,0.48)';
+      const eyeColor = isFake ? '#f5d0fe' : '#ff1e1e';
+      const w = size * 0.72;
+      const sway = Math.sin(pulse) * size * 0.03;
+
+      ctx.fillStyle = glowColor;
+      ctx.beginPath(); ctx.ellipse(sx, top + size * 0.55, w * 0.72, size * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = accentColor;
+      ctx.fillRect(sx - w * 0.62, top + size * 0.28 + sway, w * 0.20, size * 0.54);
+      ctx.fillRect(sx + w * 0.42, top + size * 0.28 - sway, w * 0.20, size * 0.54);
+
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.moveTo(sx - w * 0.52, top + size * 0.26);
+      ctx.lineTo(sx + w * 0.52, top + size * 0.26);
+      ctx.lineTo(sx + w * 0.28, top + size * 0.98);
+      ctx.lineTo(sx - w * 0.28, top + size * 0.98);
+      ctx.closePath(); ctx.fill();
+
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = Math.max(1.5, size * 0.025);
+      for (let r = 0; r < 3; r++) {
+        const ry = top + size * (0.44 + r * 0.12);
+        ctx.beginPath(); ctx.moveTo(sx - w * 0.22, ry); ctx.lineTo(sx + w * 0.22, ry); ctx.stroke();
+      }
+
+      const headY = top + size * 0.16 + sway * 0.6;
+      const headR = w * 0.30;
+      ctx.fillStyle = isFake ? '#701a75' : '#450a0a';
+      ctx.beginPath(); ctx.ellipse(sx, headY, headR * 0.92, headR * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (!isFake) {
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.moveTo(sx - headR * 0.65, headY - headR * 0.55);
+        ctx.lineTo(sx - headR * 1.05, headY - headR * 1.35);
+        ctx.lineTo(sx - headR * 0.15, headY - headR * 0.92);
+        ctx.closePath(); ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(sx + headR * 0.65, headY - headR * 0.55);
+        ctx.lineTo(sx + headR * 1.05, headY - headR * 1.35);
+        ctx.lineTo(sx + headR * 0.15, headY - headR * 0.92);
+        ctx.closePath(); ctx.fill();
+      }
+
+      const eyeW = Math.max(3, headR * 0.42);
+      const eyeH = Math.max(2.5, headR * 0.24);
+      ctx.fillStyle = eyeColor;
+      ctx.beginPath();
+      ctx.ellipse(sx - headR * 0.36, headY, eyeW * 0.55, eyeH * 0.55, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(sx + headR * 0.36, headY, eyeW * 0.55, eyeH * 0.55, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     function render3D() {
       const w = canvas.width, h = canvas.height;
       const torchActive = state.torchOn && state.battery > 0;
       const batRatio = state.battery / 100;
       const room = currentRoom();
+      const bobY = state.hidden ? 0 : Math.sin(state.bobPhase) * (state.thirdPerson ? 4 : 7);
 
       const ceil = ctx.createLinearGradient(0, 0, 0, h / 2);
-      ceil.addColorStop(0, torchActive ? '#0c1526' : '#0f192c');
-      ceil.addColorStop(1, torchActive ? '#263449' : '#1f2c42');
-      ctx.fillStyle = ceil;
-      ctx.fillRect(0, 0, w, h / 2);
+      ceil.addColorStop(0, '#070b14');
+      ceil.addColorStop(0.65, torchActive ? '#172338' : '#121c2e');
+      ceil.addColorStop(1, torchActive ? '#2d3e59' : '#212e45');
+      ctx.fillStyle = ceil; ctx.fillRect(0, 0, w, h / 2 + bobY);
 
-      const floor = ctx.createLinearGradient(0, h / 2, 0, h);
-      floor.addColorStop(0, torchActive ? '#263449' : '#1f2c42');
-      floor.addColorStop(1, torchActive ? '#070b14' : '#0b111d');
-      ctx.fillStyle = floor;
-      ctx.fillRect(0, h / 2, w, h / 2);
+      const floor = ctx.createLinearGradient(0, h / 2 + bobY, 0, h);
+      floor.addColorStop(0, torchActive ? '#2a384c' : '#1d2838');
+      floor.addColorStop(0.45, torchActive ? '#121a26' : '#0d131d');
+      floor.addColorStop(1, '#05080f');
+      ctx.fillStyle = floor; ctx.fillRect(0, h / 2 + bobY, w, h);
 
-      const rays = Math.min(220, Math.floor(w / 3));
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 7; i++) {
+        const yLine = h / 2 + bobY + Math.pow(i / 8, 1.55) * (h / 2);
+        ctx.beginPath(); ctx.moveTo(0, yLine); ctx.lineTo(w, yLine); ctx.stroke();
+      }
+
+      const rays = Math.min(260, Math.floor(w / 2.5));
       const fov = Math.PI / 2.75;
       const p = state.player;
-      let camDist = 0;
-      if (state.thirdPerson && !state.hidden) {
-        for (let d = 0.1; d <= 1.46; d += 0.1) {
-          if (isBlocked(p.x - Math.cos(p.angle) * d, p.y - Math.sin(p.angle) * d)) break;
-          camDist = d;
-        }
-      }
+      const camDist = state.thirdPerson ? 1.45 : 0;
       const camX = p.x - Math.cos(p.angle) * camDist;
       const camY = p.y - Math.sin(p.angle) * camDist;
       const zBuf = new Float32Array(rays);
-      const reach = torchActive ? (7.5 + batRatio * 11.5) : 4.2;
+      const reach = torchActive ? (8.2 + batRatio * 12.0) : 4.6;
 
       for (let i = 0; i < rays; i++) {
         const norm = (i / rays) - 0.5;
@@ -894,25 +795,25 @@
         const cos = Math.cos(rayAngle), sin = Math.sin(rayAngle);
         let dist = 0, hit = 1, hitX = 0, hitY = 0;
         while (dist < 20) {
-          dist += 0.05;
-          hitX = camX + cos * dist;
-          hitY = camY + sin * dist;
+          dist += 0.045;
+          hitX = camX + cos * dist; hitY = camY + sin * dist;
           const cell = map[Math.floor(hitY)]?.[Math.floor(hitX)];
           if (cell && cell !== 0) { hit = cell; break; }
         }
         const corr = Math.max(0.18, dist * Math.cos(rayAngle - p.angle));
         zBuf[i] = corr;
-        const wallH = Math.min(h * 1.35, h / corr);
-        const topY = (h - wallH) / 2;
+        const wallH = Math.min(h * 1.38, h / corr);
+        const topY = (h - wallH) / 2 + bobY;
         const colW = Math.ceil(w / rays) + 1;
         const colX = (i / rays) * w;
 
-        const centerBoost = torchActive ? Math.max(0, 1 - Math.abs(norm) * 2.6) * 0.4 : 0.08;
-        const minShade = torchActive ? 0.35 : 0.26;
-        const shade = Math.max(minShade, Math.min(1.2, (1 - corr / reach) + centerBoost));
+        const centerBoost = torchActive ? Math.max(0, 1 - Math.abs(norm) * 2.4) * 0.42 : 0.08;
+        const minShade = torchActive ? 0.34 : 0.40;
+        const shade = Math.max(minShade, Math.min(1.22, (1 - corr / reach) + centerBoost));
 
-        const frac = (hitX - Math.floor(hitX)) + (hitY - Math.floor(hitY));
-        const isEdge = (frac % 1) < 0.08 || (frac % 1) > 0.92;
+        const texU = Math.max(hitX - Math.floor(hitX), hitY - Math.floor(hitY));
+        const isEdge = texU < 0.07 || texU > 0.93;
+        const panelSeam = Math.abs(((texU * 4) % 1) - 0.5) > 0.46;
 
         if (hit === 5) {
           ctx.fillStyle = `rgb(${Math.min(255,(250*shade)|0)},${Math.min(255,(204*shade)|0)},${Math.min(255,(21*shade)|0)})`;
@@ -921,388 +822,200 @@
           ctx.fillStyle = `rgb(${Math.min(255,(245*shade)|0)},${Math.min(255,(195*shade)|0)},${Math.min(255,(20*shade)|0)})`;
           ctx.fillRect(colX, topY, colW, wallH);
           ctx.fillStyle = `rgb(${Math.min(255,(220*shade)|0)},${Math.min(255,(38*shade)|0)},${Math.min(255,(38*shade)|0)})`;
-          ctx.fillRect(colX, topY + wallH * 0.42, colW, Math.max(4, wallH * 0.16));
+          ctx.fillRect(colX, topY + wallH * 0.40, colW, Math.max(5, wallH * 0.2));
         } else if (hit === 8) {
           ctx.fillStyle = `rgb(${Math.min(255,(30*shade)|0)},${Math.min(255,(64*shade)|0)},${Math.min(255,(115*shade)|0)})`;
           ctx.fillRect(colX, topY + wallH * 0.08, colW, wallH * 0.92);
           ctx.fillStyle = `rgb(${Math.min(255,(125*shade)|0)},${Math.min(255,(211*shade)|0)},${Math.min(255,(252*shade)|0)})`;
-          ctx.fillRect(colX, topY + wallH * 0.32, colW, Math.max(3, wallH * 0.08));
+          ctx.fillRect(colX, topY + wallH * 0.30, colW, Math.max(3, wallH * 0.09));
         } else if (hit === 6) {
           const cab = cabinets.get(`${Math.floor(hitX)},${Math.floor(hitY)}`);
-          const opened = cab?.opened;
-          const baseBr = opened ? [92, 58, 33] : [146, 64, 14];
+          const baseBr = cab?.opened ? [92, 58, 33] : [156, 72, 18];
           ctx.fillStyle = `rgb(${Math.min(255,(baseBr[0]*shade)|0)},${Math.min(255,(baseBr[1]*shade)|0)},${Math.min(255,(baseBr[2]*shade)|0)})`;
-          const cabH = wallH * 0.65;
-          const cabTop = topY + wallH - cabH;
+          const cabH = wallH * 0.66, cabTop = topY + wallH - cabH;
           ctx.fillRect(colX, cabTop, colW, cabH);
-          ctx.fillStyle = `rgb(${Math.min(255,(217*shade)|0)},${Math.min(255,(119*shade)|0)},${Math.min(255,(6*shade)|0)})`;
-          ctx.fillRect(colX, cabTop + cabH * 0.36, colW, Math.max(2, cabH * 0.08));
+          ctx.fillStyle = `rgb(${Math.min(255,(226*shade)|0)},${Math.min(255,(132*shade)|0)},${Math.min(255,(16*shade)|0)})`;
+          ctx.fillRect(colX, cabTop + cabH * 0.38, colW, Math.max(2, cabH * 0.08));
         } else if (hit === 4) {
           const c = exitUnlocked ? [34, 197, 94] : [245, 158, 11];
           ctx.fillStyle = `rgb(${(c[0]*shade)|0},${(c[1]*shade)|0},${(c[2]*shade)|0})`;
           ctx.fillRect(colX, topY, colW, wallH);
-          ctx.fillStyle = 'rgba(15,23,42,0.55)';
-          ctx.fillRect(colX, topY + wallH * 0.18, colW, wallH * 0.64);
         } else {
           const base = room.tint;
-          const edgeMul = isEdge ? 0.62 : 1;
+          const edgeMul = isEdge ? 0.58 : (panelSeam ? 0.86 : 1.04);
           ctx.fillStyle = `rgb(${Math.min(255, base[0]*shade*edgeMul|0)},${Math.min(255, base[1]*shade*edgeMul|0)},${Math.min(255, base[2]*shade*edgeMul|0)})`;
           ctx.fillRect(colX, topY, colW, wallH);
         }
       }
 
       const sprites = [];
-      for (const b of batteries) {
-        if (!b.taken) sprites.push({ x: b.x, y: b.y, color: '#4ade80', scale: 0.32, isItem: true });
-      }
-      for (const f of floorFuses) {
-        if (!f.taken) sprites.push({ x: f.x, y: f.y, color: '#38bdf8', scale: 0.35, isItem: true });
-      }
-      if (state.monster.active) {
-        sprites.push({ x: state.monster.x, y: state.monster.y, color: '#ef4444', scale: 0.94 });
-      }
-      if (state.fakeBoss.active) {
-        sprites.push({ x: state.fakeBoss.x, y: state.fakeBoss.y, color: '#e879f9', scale: 0.90 });
-      }
+      for (const b of batteries) if (!b.taken) sprites.push({ x: b.x, y: b.y, kind: 'bat', color: '#4ade80', glow: 'rgba(74,222,128,0.35)', scale: 0.32, isItem: true });
+      for (const f of floorFuses) if (!f.taken) sprites.push({ x: f.x, y: f.y, kind: 'fuse', color: '#38bdf8', glow: 'rgba(56,189,248,0.35)', scale: 0.36, isItem: true });
+      if (state.monster.active) sprites.push({ x: state.monster.x, y: state.monster.y, kind: 'boss', scale: 1.02 });
+      if (state.fakeBoss.active) sprites.push({ x: state.fakeBoss.x, y: state.fakeBoss.y, kind: 'fake', scale: 0.96 });
       sprites.sort((a, b) => Math.hypot(b.x - camX, b.y - camY) - Math.hypot(a.x - camX, a.y - camY));
 
+      const pulse = performance.now() * 0.006;
       for (const sp of sprites) {
-        const dx = sp.x - camX, dy = sp.y - camY;
-        const dist = Math.hypot(dx, dy);
+        const dx = sp.x - camX, dy = sp.y - camY, dist = Math.hypot(dx, dy);
         let rel = Math.atan2(dy, dx) - p.angle;
         while (rel > Math.PI) rel -= Math.PI * 2;
         while (rel < -Math.PI) rel += Math.PI * 2;
         if (Math.abs(rel) > fov * 0.65 || dist < 0.25) continue;
+        const sx = (0.5 + rel / fov) * w, size = (h / dist) * sp.scale;
+        const colIdx = Math.max(0, Math.min(rays - 1, (sx / w) * rays | 0));
+        if (zBuf[colIdx] < dist) continue;
+        const top = h / 2 - size / 2 + bobY + (sp.isItem ? size * 0.45 : 0);
 
-        const sx = (0.5 + rel / fov) * w;
-        const size = (h / dist) * sp.scale;
-        const depth = dist * Math.cos(rel);
-        if (depth <= 0) continue;
-
-        ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.15 - dist / (reach + 4)));
-        ctx.fillStyle = sp.color;
-        const top = h / 2 - size / 2 + (sp.isItem ? size * 0.45 : 0);
-        const left=sx-size*0.35,right=sx+size*0.35,colWidth=w/rays;
-        for(let i=Math.max(0,Math.floor(left/colWidth));i<Math.min(rays,Math.ceil(right/colWidth));i++) {
-          if(zBuf[i]<depth) continue;
-          const x0=Math.max(left,i*colWidth), x1=Math.min(right,(i+1)*colWidth);
-          if(x1>x0)ctx.fillRect(x0,top,x1-x0+0.5,size);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.38, Math.min(1, 1.18 - dist / (reach + 4)));
+        if (sp.kind === 'boss' || sp.kind === 'fake') {
+          drawBossFigure(sx, top, size, sp.kind, pulse);
+        } else {
+          const bodyW = size * 0.68;
+          ctx.fillStyle = sp.glow; ctx.beginPath(); ctx.arc(sx, top + size * 0.5, size * 0.55, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = sp.color; ctx.fillRect(sx - bodyW / 2, top, bodyW, size);
         }
-        ctx.globalAlpha = 1;
+        ctx.restore();
       }
 
       if (state.thirdPerson && !state.hidden) {
-        const guardW = Math.min(92, w * 0.11);
-        const guardH = Math.min(220, h * 0.34);
-        const gx = w / 2 - guardW / 2;
-        const gy = h - guardH - 18;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-        ctx.fillRect(gx + guardW * 0.18, gy + guardH * 0.22, guardW * 0.64, guardH * 0.56);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(gx + guardW * 0.22, gy + guardH * 0.45, guardW * 0.56, guardH * 0.1);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.beginPath();
-        ctx.arc(w / 2, gy + guardH * 0.12, guardW * 0.22, 0, Math.PI * 2);
-        ctx.fill();
+        const guardW = Math.min(86, w * 0.11), guardH = Math.min(196, h * 0.33);
+        const gx = w / 2 - guardW / 2, gy = h - guardH - 14 + bobY * 0.4;
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(gx + guardW * 0.16, gy + guardH * 0.24, guardW * 0.68, guardH * 0.54);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(gx + guardW * 0.14, gy + guardH * 0.26, guardW * 0.72, guardH * 0.1);
+        ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(w / 2, gy + guardH * 0.14, guardW * 0.21, 0, Math.PI * 2); ctx.fill();
       }
 
-      const beamR = torchActive ? w * (0.36 + batRatio * 0.28) : w * 0.28;
-      const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.04, w / 2, h / 2, beamR);
-      if (torchActive) {
-        grad.addColorStop(0, 'rgba(254, 249, 195, 0.16)');
-        grad.addColorStop(0.55, 'rgba(2, 6, 23, 0.08)');
-        grad.addColorStop(1, 'rgba(2, 6, 23, 0.54)');
-      } else {
-        grad.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
-        grad.addColorStop(1, 'rgba(2, 6, 23, 0.74)');
-      }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
+      const beamR = torchActive ? w * (0.38 + batRatio * 0.28) : w * 0.28;
+      const grad = ctx.createRadialGradient(w / 2, h / 2 + bobY * 0.4, w * 0.04, w / 2, h / 2 + bobY * 0.4, beamR);
+      grad.addColorStop(0, torchActive ? 'rgba(254, 249, 195, 0.18)' : 'rgba(15, 23, 42, 0.34)');
+      grad.addColorStop(1, torchActive ? 'rgba(2, 6, 23, 0.58)' : 'rgba(2, 6, 23, 0.78)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
 
-      if (state.hidden) {
-        ctx.fillStyle = 'rgba(3,7,15,0.87)';
-        ctx.fillRect(0, 0, w, h);
-        for (let i=1;i<5;i++) { ctx.fillStyle='rgba(31,46,66,0.55)'; ctx.fillRect(w*0.18,h*(0.22+i*0.11),w*0.64,3); }
-      }
       if (state.running && !state.hidden) {
         const gt = getGuideTarget();
         if (gt) {
           const ang = Math.atan2(gt.y - p.y, gt.x - p.x) - p.angle;
-          const arrow = arrowFromRelAngle(ang);
           const dist = Math.round(Math.hypot(gt.x - p.x, gt.y - p.y));
-          ctx.save();
-          ctx.translate(w / 2, h * 0.24);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.9)';
-          ctx.font = 'bold 28px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(arrow, 0, 0);
-          ctx.font = '600 12px system-ui, sans-serif';
-          ctx.fillText(`${dist}м`, 0, 18);
-          ctx.restore();
+          ctx.save(); ctx.translate(w / 2, h * 0.22); ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+          ctx.font = 'bold 24px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(arrowFromRelAngle(ang), 0, 0);
+          ctx.font = '600 11px system-ui, sans-serif'; ctx.fillText(`${dist}м`, 0, 15); ctx.restore();
         }
       }
     }
 
     function drawMinimap(roomId) {
       mctx.clearRect(0, 0, mini.width, mini.height);
-      const cell = 16.5;
-      const viewTop = 18;
-      const viewH = mini.height - viewTop;
-      const cxScreen = mini.width / 2;
-      const cyScreen = viewTop + viewH / 2;
+      const viewTop = 16, viewH = mini.height - viewTop;
+      const cell = Math.min(mini.width / 17, viewH / 11);
+      const cxScreen = mini.width / 2, cyScreen = viewTop + viewH / 2;
+      const wx = (x) => cxScreen + (x - state.player.x) * cell;
+      const wy = (y) => cyScreen + (y - state.player.y) * cell;
 
-      const worldToMapX = (wx) => cxScreen + (wx - state.player.x) * cell;
-      const worldToMapY = (wy) => cyScreen + (wy - state.player.y) * cell;
-
-      mctx.save();
-      mctx.beginPath();
-      mctx.rect(0, viewTop, mini.width, viewH);
-      mctx.clip();
-
+      mctx.save(); mctx.beginPath(); mctx.rect(0, viewTop, mini.width, viewH); mctx.clip();
       for (let y = 0; y < map.length; y++) {
         for (let x = 0; x < map[y].length; x++) {
-          const sx = worldToMapX(x);
-          const sy = worldToMapY(y);
+          const sx = wx(x), sy = wy(y);
           if (sx + cell < 0 || sx > mini.width || sy + cell < viewTop || sy > mini.height) continue;
-
           const v = map[y][x];
           if (v === 1) mctx.fillStyle = '#334155';
           else if (v === 5) mctx.fillStyle = '#facc15';
           else if (v === 2 || v === 3 || v === 7) mctx.fillStyle = '#ef4444';
           else if (v === 8) mctx.fillStyle = '#38bdf8';
-          else if (v === 6) {
-            const cab = cabinets.get(`${x},${y}`);
-            mctx.fillStyle = cab?.opened ? '#5c3a21' : '#92400e';
-          }
+          else if (v === 6) mctx.fillStyle = cabinets.get(`${x},${y}`)?.opened ? '#5c3a21' : '#92400e';
           else if (v === 4) mctx.fillStyle = exitUnlocked ? '#22c55e' : '#f59e0b';
           else mctx.fillStyle = '#0f172a';
-          mctx.fillRect(sx, sy, cell - 0.6, cell - 0.6);
+          mctx.fillRect(sx, sy, cell - 0.5, cell - 0.5);
         }
       }
-
-      for (const b of batteries) {
-        if (b.taken) continue;
-        mctx.fillStyle = '#4ade80';
-        mctx.fillRect(worldToMapX(b.x) - 2.5, worldToMapY(b.y) - 2.5, 5, 5);
-      }
-      for (const f of floorFuses) {
-        if (f.taken) continue;
-        mctx.fillStyle = '#38bdf8';
-        mctx.fillRect(worldToMapX(f.x) - 2.5, worldToMapY(f.y) - 2.5, 5, 5);
-      }
-
-      mctx.font = 'bold 8.5px system-ui, sans-serif';
-      mctx.textAlign = 'center';
-      for (const r of ROOMS) {
-        const rx = worldToMapX(r.x0);
-        const ry = worldToMapY(r.y0);
-        const rw = (r.x1 - r.x0 + 1) * cell;
-        const rh = (r.y1 - r.y0 + 1) * cell;
-        mctx.strokeStyle = r.id === roomId ? '#38bdf8' : 'rgba(148, 163, 184, 0.45)';
-        mctx.lineWidth = r.id === roomId ? 1.6 : 0.9;
-        mctx.strokeRect(rx, ry, rw, rh);
-        mctx.fillStyle = r.id === roomId ? '#e0f2fe' : 'rgba(226, 232, 240, 0.78)';
-        mctx.fillText(r.short, rx + rw / 2, ry + rh / 2 + 3);
-      }
+      for (const b of batteries) if (!b.taken) { mctx.fillStyle = '#4ade80'; mctx.fillRect(wx(b.x) - 2, wy(b.y) - 2, 4, 4); }
+      for (const f of floorFuses) if (!f.taken) { mctx.fillStyle = '#38bdf8'; mctx.fillRect(wx(f.x) - 2, wy(f.y) - 2, 4, 4); }
 
       if (state.monster.active) {
+        const bx = wx(state.monster.x), by = wy(state.monster.y);
+        mctx.fillStyle = 'rgba(239,68,68,0.35)';
+        mctx.beginPath(); mctx.arc(bx, by, 6.2, 0, Math.PI * 2); mctx.fill();
         mctx.fillStyle = '#ef4444';
-        mctx.beginPath(); mctx.arc(worldToMapX(state.monster.x), worldToMapY(state.monster.y), 4.2, 0, Math.PI * 2); mctx.fill();
+        mctx.beginPath(); mctx.arc(bx, by, 3.8, 0, Math.PI * 2); mctx.fill();
       }
       if (state.fakeBoss.active) {
+        const fx = wx(state.fakeBoss.x), fy = wy(state.fakeBoss.y);
         mctx.fillStyle = '#e879f9';
-        mctx.beginPath(); mctx.arc(worldToMapX(state.fakeBoss.x), worldToMapY(state.fakeBoss.y), 4.0, 0, Math.PI * 2); mctx.fill();
+        mctx.beginPath(); mctx.arc(fx, fy, 3.4, 0, Math.PI * 2); mctx.fill();
       }
 
-      const dirLen = 11;
-      mctx.strokeStyle = state.hidden ? '#7dd3fc' : '#86efac';
-      mctx.lineWidth = 2;
-      mctx.beginPath();
-      mctx.moveTo(cxScreen, cyScreen);
-      mctx.lineTo(cxScreen + Math.cos(state.player.angle) * dirLen, cyScreen + Math.sin(state.player.angle) * dirLen);
-      mctx.stroke();
-
-      mctx.fillStyle = state.hidden ? '#38bdf8' : '#22c55e';
-      mctx.beginPath(); mctx.arc(cxScreen, cyScreen, 4.4, 0, Math.PI * 2); mctx.fill();
-
+      mctx.strokeStyle = state.hidden ? '#7dd3fc' : '#86efac'; mctx.lineWidth = 1.8;
+      mctx.beginPath(); mctx.moveTo(cxScreen, cyScreen); mctx.lineTo(cxScreen + Math.cos(state.player.angle) * 9, cyScreen + Math.sin(state.player.angle) * 9); mctx.stroke();
+      mctx.fillStyle = state.hidden ? '#38bdf8' : '#22c55e'; mctx.beginPath(); mctx.arc(cxScreen, cyScreen, 3.6, 0, Math.PI * 2); mctx.fill();
       mctx.restore();
-
-      mctx.textAlign = 'left';
-      mctx.fillStyle = '#f8fafc';
-      mctx.font = '10px system-ui, sans-serif';
-      mctx.fillText(state.hidden ? `В шкафу (${ROOMS[roomId].name})` : `Радар: ${ROOMS[roomId].name}`, 8, 12);
+      mctx.fillStyle = '#f8fafc'; mctx.font = '9px system-ui, sans-serif'; mctx.fillText(state.hidden ? 'В шкафу' : `Радар: ${ROOMS[roomId].short}`, 6, 11);
     }
 
     let lastT = performance.now();
     function loop(now) {
-      const dt = Math.max(0, Math.min((now - lastT) / 1000, 0.05));
+      const dt = Math.min((now - lastT) / 1000, 0.05);
       lastT = now;
 
-      if (state.running && !document.hidden) {
-        const cfg = DIFFS[selectedDiff];
-        const p = state.player;
-        const torchActive = state.torchOn && state.battery > 0;
-
+      if (state.running) {
+        const cfg = DIFFS[selectedDiff] || DIFFS.normal, p = state.player, torchActive = state.torchOn && state.battery > 0;
         if (!state.hidden) {
           if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
           const maxSpeed = state.boostTimer > 0 ? 2.45 : 1.65;
-
-          let ix = moveVec.x;
-          let iy = moveVec.y;
+          let ix = moveVec.x, iy = moveVec.y;
           if (keysDown.has('w') || keysDown.has('arrowup')) iy -= 1;
           if (keysDown.has('s') || keysDown.has('arrowdown')) iy += 1;
           if (keysDown.has('a')) ix -= 1;
           if (keysDown.has('d')) ix += 1;
           if (keysDown.has('arrowleft')) p.targetAngle -= 1.85 * dt;
           if (keysDown.has('arrowright')) p.targetAngle += 1.85 * dt;
-
-          const angleLerp = 1 - Math.exp(-14 * dt);
-          p.angle += (p.targetAngle - p.angle) * angleLerp;
-
-          const len = Math.hypot(ix, iy);
-          if (len > 1) { ix /= len; iy /= len; }
-
-          const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
-          const rx = -fy, ry = fx;
-          const targetVx = (fx * -iy + rx * ix) * maxSpeed;
-          const targetVy = (fy * -iy + ry * ix) * maxSpeed;
-
-          const moveLerp = 1 - Math.exp(-9.5 * dt);
-          p.vx += (targetVx - p.vx) * moveLerp;
-          p.vy += (targetVy - p.vy) * moveLerp;
-
-          const prevX = p.x, prevY = p.y;
-          const stepX = p.vx * dt;
-          const stepY = p.vy * dt;
-          if (Math.abs(stepX) > 0.0001) {
-            if (!isBlocked(p.x + stepX, p.y)) p.x += stepX;
-            else p.vx = 0;
-          }
-          if (Math.abs(stepY) > 0.0001) {
-            if (!isBlocked(p.x, p.y + stepY)) p.y += stepY;
-            else p.vy = 0;
-          }
-
-          const moved = Math.hypot(p.x - prevX, p.y - prevY);
-          if (moved > 0.004) {
-            state.stepAcc += moved;
-            if (state.stepAcc > 1.35) { state.stepAcc = 0; snd(95, 0.04, 'sine', 0.025); }
-          }
-
-          for (const b of batteries) {
-            if (!b.taken && state.battery < 99 && Math.hypot(b.x - p.x, b.y - p.y) < 0.85 && lineClear(p.x,p.y,b.x,b.y)) {
-              b.taken = true;
-              state.battery = Math.min(100, state.battery + 45);
-              snd(700, 0.12, 'sine', 0.05);
-              toast('Батарейка подобрана (+45% фонарика)!');
-            }
-          }
-          for (const f of floorFuses) {
-            if (!f.taken && Math.hypot(f.x - p.x, f.y - p.y) < 0.85 && lineClear(p.x,p.y,f.x,f.y)) {
-              f.taken = true;
-              collectFuse();
-            }
-          }
+          p.angle += (p.targetAngle - p.angle) * (1 - Math.exp(-14 * dt));
+          const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
+          const fx = Math.cos(p.angle), fy = Math.sin(p.angle), rx = -fy, ry = fx;
+          const lerp = 1 - Math.exp(-9.5 * dt);
+          p.vx += ((fx * -iy + rx * ix) * maxSpeed - p.vx) * lerp;
+          p.vy += ((fy * -iy + ry * ix) * maxSpeed - p.vy) * lerp;
+          const sx = p.vx * dt, sy = p.vy * dt;
+          if (!isBlocked(p.x + sx, p.y)) p.x += sx; else p.vx = 0;
+          if (!isBlocked(p.x, p.y + sy)) p.y += sy; else p.vy = 0;
+          const moved = Math.hypot(sx, sy);
+          if (moved > 0.004) { state.bobPhase += moved * 5.2; state.stepAcc += moved; if (state.stepAcc > 1.35) { state.stepAcc = 0; snd(95, 0.04, 'sine', 0.025); } }
+          for (const b of batteries) if (!b.taken && Math.hypot(b.x - p.x, b.y - p.y) < 0.85) { b.taken = true; state.battery = Math.min(100, state.battery + 45); snd(700, 0.12, 'sine', 0.05); toast('Батарейка (+45%)!'); }
+          for (const f of floorFuses) if (!f.taken && Math.hypot(f.x - p.x, f.y - p.y) < 0.85) { f.taken = true; collectFuse(); }
         }
-
         if (torchActive) {
           state.battery = Math.max(0, state.battery - dt * cfg.drain);
-          if (state.battery === 0) {
-            state.torchOn = false;
-            document.getElementById('torch-btn').textContent = 'Фонарик: ВЫКЛ';
-            toast('Батарея фонарика села!');
-          }
+          if (state.battery === 0) { state.torchOn = false; document.getElementById('torch-btn').textContent = 'Фонарик: ВЫКЛ'; toast('Батарея села!'); }
         }
-
         let danger = 0;
         if (state.monster.active) {
-          const m = state.monster;
-          const dist = Math.hypot(p.x-m.x,p.y-m.y);
-          const sightRange = torchActive ? 10 : 2.2;
-          const seesPlayer = !state.hidden && dist < sightRange && lineClear(m.x,m.y,p.x,p.y);
-          if(seesPlayer) { m.lastSeen={x:p.x,y:p.y};m.memory=3; }
-          else m.memory=Math.max(0,m.memory-dt);
-          let angle, mult;
-          if(m.memory>0 && m.lastSeen) {
-            const target=m.lastSeen;
-            let waypoint=target;
-            if(!lineClear(m.x,m.y,target.x,target.y)) {
-              m.pathTimer-=dt;
-              if(m.pathTimer<=0||!m.waypoint||Math.hypot(m.waypoint.x-m.x,m.waypoint.y-m.y)<0.2) {
-                m.pathTimer=0.3;
-                m.waypoint=nextWaypoint(routesFrom(m.x,m.y,c=>c===0),`${Math.floor(target.x)},${Math.floor(target.y)}`);
-              }
-              waypoint=m.waypoint||null;
-            }
-            if(waypoint && Math.hypot(waypoint.x-m.x,waypoint.y-m.y)>0.08) {
-              angle=Math.atan2(waypoint.y-m.y,waypoint.x-m.x); mult=seesPlayer?(torchActive?1.15:0.62):0.78;
-            }
-          }
-          if(angle===undefined) {
-            m.wanderTimer-=dt;
-            if(m.wanderTimer<=0) {m.wanderAngle=Math.random()*Math.PI*2;m.wanderTimer=1.4+Math.random()*1.8;}
-            angle=m.wanderAngle;mult=0.42;
-          }
-          const step=cfg.speed*mult*dt;
-          const nx=m.x+Math.cos(angle)*step,ny=m.y+Math.sin(angle)*step;
-          let moved=false;
-          if(!isBlocked(nx,m.y)){moved ||= Math.abs(nx-m.x)>0.001;m.x=nx;}
-          if(!isBlocked(m.x,ny)){moved ||= Math.abs(ny-m.y)>0.001;m.y=ny;}
-          if(!moved){m.wanderTimer=0;m.pathTimer=0;}
-          const finalDist=Math.hypot(p.x-m.x,p.y-m.y);
-          danger=state.hidden?0:Math.max(0,Math.min(1,1-finalDist/(torchActive?8:4.5)));
-          if(!state.hidden && finalDist<cfg.catchDist && lineClear(m.x,m.y,p.x,p.y)) {
-            endGame(false,'Босс настиг тебя.');
-            requestAnimationFrame(loop); return;
-          }
+          const m = state.monster, dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy) || 1;
+          const sees = !state.hidden && (torchActive || dist < 2.2);
+          let moveAngle = sees ? Math.atan2(dy, dx) : m.wanderAngle;
+          if (!sees) { m.wanderTimer -= dt; if (m.wanderTimer <= 0) { m.wanderAngle = Math.random() * Math.PI * 2; m.wanderTimer = 1.4 + Math.random() * 1.8; } moveAngle = m.wanderAngle; }
+          const step = cfg.speed * (sees ? (torchActive ? 1.15 : 0.62) : 0.42) * dt;
+          if (!isBlocked(m.x + Math.cos(moveAngle) * step, m.y)) m.x += Math.cos(moveAngle) * step; else m.wanderAngle += 1.5;
+          if (!isBlocked(m.x, m.y + Math.sin(moveAngle) * step)) m.y += Math.sin(moveAngle) * step; else m.wanderAngle += 1.5;
+          danger = state.hidden ? 0 : Math.max(0, Math.min(1, 1 - dist / (torchActive ? 8 : 4.5)));
+          if (!state.hidden && dist < cfg.catchDist) endGame(false, 'Босс настиг тебя.');
         }
-
         const fb = state.fakeBoss;
         if (cfg.fake) {
-          if (!fb.active) {
-            fb.cooldown -= dt;
-            if (fb.cooldown <= 0) {
-              fb.active = true;
-              const r = ROOMS[1 + Math.floor(Math.random() * (ROOMS.length - 1))];
-              const pt = nearestFree(r.cx,r.cy);
-              fb.x=pt.x;fb.y=pt.y;
-              fb.dirAngle = Math.random() * Math.PI * 2;
-            }
-          } else {
-            const dx = p.x - fb.x, dy = p.y - fb.y;
-            const dist = Math.hypot(dx, dy);
-            const targetAngle = (!state.hidden && torchActive && dist < 6.5 && lineClear(fb.x,fb.y,p.x,p.y)) ? Math.atan2(dy, dx) : fb.dirAngle;
-            const fStep = (cfg.speed * (torchActive ? 1.05 : 0.65)) * dt;
-            const nx = fb.x + Math.cos(targetAngle) * fStep;
-            const ny = fb.y + Math.sin(targetAngle) * fStep;
-            if (!isBlocked(nx, fb.y)) fb.x = nx;
-            else fb.dirAngle += 1.6;
-            if (!isBlocked(fb.x, ny)) fb.y = ny;
-            else fb.dirAngle += 1.6;
-
-            if (!state.hidden && dist < 1.35 && lineClear(fb.x,fb.y,p.x,p.y)) {
-              fb.active = false;
-              fb.cooldown = 16 + Math.random() * 10;
-              fakeFlash = 1;
-              snd(190, 0.22, 'sawtooth', 0.06);
-              toast('Это был Fake boss! Он растворился.');
-            }
+          if (!fb.active) { fb.cooldown -= dt; if (fb.cooldown <= 0) { fb.active = true; const r = ROOMS[1 + Math.floor(Math.random() * (ROOMS.length - 1))]; fb.x = r.cx; fb.y = r.cy; fb.dirAngle = Math.random() * Math.PI * 2; } }
+          else {
+            const dx = p.x - fb.x, dy = p.y - fb.y, dist = Math.hypot(dx, dy) || 1;
+            const ang = (!state.hidden && torchActive && dist < 6.5) ? Math.atan2(dy, dx) : fb.dirAngle;
+            const step = cfg.speed * (torchActive ? 1.05 : 0.65) * dt;
+            if (!isBlocked(fb.x + Math.cos(ang) * step, fb.y)) fb.x += Math.cos(ang) * step; else fb.dirAngle += 1.6;
+            if (!isBlocked(fb.x, fb.y + Math.sin(ang) * step)) fb.y += Math.sin(ang) * step; else fb.dirAngle += 1.6;
+            if (!state.hidden && dist < 1.35) { fb.active = false; fb.cooldown = 16 + Math.random() * 10; fakeFlash = 1; snd(190, 0.22, 'sawtooth', 0.06); toast('Это был Fake boss!'); }
           }
         }
-
         fakeFlash = Math.max(0, fakeFlash - dt * 2.4);
         document.getElementById('fake-flash').style.opacity = String(fakeFlash);
         document.getElementById('danger').style.opacity = String(danger * 0.85);
-
-        const room = currentRoom();
-        const gt = getGuideTarget();
-        const hintEl = document.getElementById('guide-hint');
-        if (gt) {
-          hintEl.style.display = 'block';
-          const arrow = arrowFromRelAngle(Math.atan2(gt.y - p.y, gt.x - p.x) - p.angle);
-          hintEl.textContent = `${arrow} ${gt.label} · ${gt.action}`;
-        } else hintEl.style.display = 'none';
-
+        const room = currentRoom(), gt = getGuideTarget();
+        if (gt) document.getElementById('guide-hint').textContent = `${arrowFromRelAngle(Math.atan2(gt.y - p.y, gt.x - p.x) - p.angle)} ${gt.label} · ${gt.action}`;
         document.getElementById('room-txt').textContent = `Комната: ${room.name}`;
         document.getElementById('fuse-txt').textContent = `Предохранители: ${state.fuses} / ${state.fusesNeed}`;
         document.getElementById('key-txt').textContent = `Ключи: ${state.keys.size} / 3`;
@@ -1312,8 +1025,7 @@
         updateActionButtonLabel();
         drawMinimap(room.id);
       }
-
-      if (state.running) render3D();
+      render3D();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
