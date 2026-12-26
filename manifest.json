@@ -1,10 +1,19 @@
 {
+  "id": "./",
   "name": "Night Shift 3D",
-  "short_name": "NightShift3D",
-  "start_url": "/night-shift-3d/?v=77",
-  "scope": "/night-shift-3d/",
-  "display": "fullscreen",
-  "orientation": "landscape",
-  "background_color": "#05070d",
-  "theme_color": "#05070d"
+  "short_name": "Night Shift",
+  "description": "Ночная смена в комплексе 07. Найди предохранители и выберись живым.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b0c",
+  "theme_color": "#060b0c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
 }
