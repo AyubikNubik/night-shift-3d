@@ -41,13 +41,13 @@
     }
     .bottom-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
     #stick {
-      width: 126px; height: 126px; border-radius: 50%; position: relative; pointer-events: auto;
-      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.5);
+      width: 130px; height: 130px; border-radius: 50%; position: relative; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.82); border: 2px solid rgba(148, 163, 184, 0.55);
       touch-action: none;
     }
     #knob {
-      width: 50px; height: 50px; border-radius: 50%; position: absolute;
-      left: 38px; top: 38px; background: rgba(248, 250, 252, 0.95); pointer-events: none;
+      width: 52px; height: 52px; border-radius: 50%; position: absolute;
+      left: 37px; top: 37px; background: rgba(248, 250, 252, 0.95); pointer-events: none;
     }
     .controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: auto; }
     .btn {
@@ -247,6 +247,15 @@
       return arr;
     }
 
+    function isBlocked(x, y) {
+      const r = 0.14;
+      for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
+        const c = map[Math.floor(py)]?.[Math.floor(px)];
+        if (c === undefined || c === 1 || c === 2 || c === 3 || c === 5 || c === 6 || c === 7) return true;
+      }
+      return false;
+    }
+
     function setupWorld(fusesNeed) {
       map = BASE_MAP.map((r) => r.slice());
       cabinets = new Map();
@@ -292,7 +301,17 @@
       state.torchOn = true;
       state.boostTimer = 0;
       state.stepAcc = 0;
-      state.player = { x: 3.5, y: 3.0, angle: 0 };
+
+      let sx = 3.5, sy = 3.0;
+      if (isBlocked(sx, sy)) {
+        for (let y = 1; y < map.length - 1; y++) {
+          for (let x = 1; x < map[y].length - 1; x++) {
+            if (!isBlocked(x + 0.5, y + 0.5)) { sx = x + 0.5; sy = y + 0.5; break; }
+          }
+          if (!isBlocked(sx, sy)) break;
+        }
+      }
+      state.player = { x: sx, y: sy, angle: 0 };
       state.monster = { x: 15.0, y: 13.0, active: cfg.monster };
       state.fakeBoss = { x: 11.0, y: 8.0, active: cfg.fake, cooldown: 0, dirAngle: Math.random() * Math.PI * 2 };
 
@@ -478,11 +497,11 @@
     }
     document.getElementById('act-btn').addEventListener('click', interact);
 
+    // Единый надёжный джойстик без конфликта pointer/touch
     const stick = document.getElementById('stick');
     const knob = document.getElementById('knob');
-    let stickActive = false;
-    let stickPointerId = null;
     let stickTouchId = null;
+    let stickMouseDown = false;
     const moveVec = { x: 0, y: 0 };
 
     function updateStickFromClient(clientX, clientY) {
@@ -505,39 +524,22 @@
     }
 
     function resetStick() {
-      stickActive = false;
-      stickPointerId = null;
       stickTouchId = null;
+      stickMouseDown = false;
       moveVec.x = 0;
       moveVec.y = 0;
       knob.style.transform = 'translate(0,0)';
     }
-
-    stick.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      stickActive = true;
-      stickPointerId = e.pointerId;
-      try { stick.setPointerCapture(e.pointerId); } catch {}
-      updateStickFromClient(e.clientX, e.clientY);
-    });
-    stick.addEventListener('pointermove', (e) => {
-      if (!stickActive || e.pointerId !== stickPointerId) return;
-      e.stopPropagation();
-      updateStickFromClient(e.clientX, e.clientY);
-    });
-    stick.addEventListener('pointerup', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
-    stick.addEventListener('pointercancel', (e) => { if (e.pointerId === stickPointerId) resetStick(); });
-    stick.addEventListener('lostpointercapture', resetStick);
 
     stick.addEventListener('touchstart', (e) => {
       e.preventDefault();
       e.stopPropagation();
       const t = e.changedTouches[0];
       if (!t) return;
-      stickActive = true;
       stickTouchId = t.identifier;
       updateStickFromClient(t.clientX, t.clientY);
     }, { passive: false });
+
     stick.addEventListener('touchmove', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -548,6 +550,7 @@
         }
       }
     }, { passive: false });
+
     stick.addEventListener('touchend', (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === stickTouchId) { resetStick(); break; }
@@ -555,21 +558,54 @@
     }, { passive: false });
     stick.addEventListener('touchcancel', resetStick, { passive: false });
 
-    let lookActive = false, lookPointerId = null, lastX = 0;
-    canvas.addEventListener('pointerdown', (e) => {
-      lookActive = true;
-      lookPointerId = e.pointerId;
+    stick.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+      stickMouseDown = true;
+      updateStickFromClient(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (stickMouseDown) updateStickFromClient(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+      if (stickMouseDown) resetStick();
+    });
+
+    // Поворот камеры свайпом по экрану (отдельно от джойстика)
+    let lookTouchId = null, lookMouseDown = false, lastX = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      if (lookTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      lookTouchId = t.identifier;
+      lastX = t.clientX;
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          state.player.angle += (t.clientX - lastX) * 0.007;
+          lastX = t.clientX;
+          break;
+        }
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchend', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) { lookTouchId = null; break; }
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchcancel', () => { lookTouchId = null; }, { passive: true });
+
+    canvas.addEventListener('mousedown', (e) => {
+      lookMouseDown = true;
       lastX = e.clientX;
     });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!lookActive || e.pointerId !== lookPointerId) return;
+    window.addEventListener('mousemove', (e) => {
+      if (!lookMouseDown) return;
       state.player.angle += (e.clientX - lastX) * 0.007;
       lastX = e.clientX;
     });
-    const resetLook = (e) => { if (!e || e.pointerId === lookPointerId) { lookActive = false; lookPointerId = null; } };
-    canvas.addEventListener('pointerup', resetLook);
-    canvas.addEventListener('pointercancel', resetLook);
-    addEventListener('blur', () => { resetStick(); resetLook(); });
+    window.addEventListener('mouseup', () => { lookMouseDown = false; });
+    window.addEventListener('blur', () => { resetStick(); lookTouchId = null; lookMouseDown = false; });
 
     const keysDown = new Set();
     addEventListener('keydown', (e) => {
@@ -580,15 +616,6 @@
       if (k === 'l') toggleTorch();
     });
     addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
-
-    function isBlocked(x, y) {
-      const r = 0.14;
-      for (const [px, py] of [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]]) {
-        const c = map[Math.floor(py)]?.[Math.floor(px)];
-        if (c === undefined || c === 1 || c === 2 || c === 3 || c === 5 || c === 6 || c === 7) return true;
-      }
-      return false;
-    }
 
     function currentRoom() {
       const x = state.player.x, y = state.player.y;
